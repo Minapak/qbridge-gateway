@@ -145,7 +145,7 @@ session; 0, 1, 6, 7, 9 require user PyPI credentials).
 
 | 항목 | 값 |
 |------|-----|
-| 플랫폼 | AWS ECS Fargate (`swiftquantum-production-cluster`, ap-northeast-2) — 서비스 존재하나 **desiredCount 0(정지, 2026-09-23 확인)**, TD `qbridge-gateway:6` = v1.6.0(2026-07-12), 코드 v1.6.1 미배포; v1.4.0 real-compute 빌드는 `qbridge-gateway:4`(2026-06-11). 로컬/Docker 독립 실행도 가능 |
+| 플랫폼 | AWS ECS Fargate (`swiftquantum-production-cluster`, ap-northeast-2) — 서비스 존재하나 **desiredCount 0(정지, 2026-09-23 확인)**, TD `qbridge-gateway:6` = v1.6.0(2026-07-12), 코드 v1.6.1–1.6.4 미배포; v1.4.0 real-compute 빌드는 `qbridge-gateway:4`(2026-06-11). 로컬/Docker 독립 실행도 가능 |
 | 기본 포트 | 8090 |
 | 프로토콜 | FastAPI REST (`/gateway/*`) + Q-Logos 백엔드 프록시. compute 경로는 real numpy(statevector + QEC Monte-Carlo) |
 | 이미지 | ECR `swiftquantum/qbridge-gateway` (ARM64, 256 CPU / 512 MB, 1 task), task def `qbridge-gateway:6` |

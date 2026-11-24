@@ -5,15 +5,15 @@
 Gateway Agent는 다중 양자 하드웨어 프로바이더를 연결하는 게이트웨이 에이전트입니다. 서버, 프로토콜, 디바이스 인터페이스, CLI를 포괄적으로 테스트합니다.
 
 - **Framework**: pytest + pytest-asyncio
-- **Test files**: 7 files in `tests/`
-- **Test count**: **253 tests passing** (v1.6.3, 2026-09-25 — +3 `tests/test_version_contract.py`: `__version__` == pyproject == CHANGELOG head, `scripts/claims-check .` exit 0, every test cited in `_marketing/claims.yaml` exists). Previously 250 (v1.6.2, 2026-09-25 — +8 `tests/test_qlogos_proxy_headers.py`: gateway key never forwarded to Q-Logos, `X-Upstream-Authorization` → upstream `Authorization`, `X-PQC-*` dropped, middleware 401/403 before proxy, CORS). Run: `python3 -m pytest tests -q`. Previously 242 (v1.6.1, 2026-09-23 — +11 for fail-closed-by-default: explicit dev envs open, unset/unknown envs 503; `tests/conftest.py` pins `ENVIRONMENT=test`). Previously 231 (v1.6.0). The v1.4.0 real-compute cut ended at 221 (5 tests that asserted the old mock behaviour were updated to assert the real numpy statevector / QEC Monte-Carlo behaviour); v1.6.0 added the production fail-closed auth + `/health`-in-PUBLIC_PATHS coverage.
+- **Test files**: 9 test modules in `tests/` (plus `conftest.py`)
+- **Test count**: **258 tests passing** (v1.6.4, 2026-11-24, Python 3.11 and 3.12 — +5 `tests/test_audit_fixes_2026_11_24.py`: httpx is a runtime dependency, `X-Forwarded-For` trusted only from a private peer, limiter evicts idle clients, job store capped at 1,000). Previously 253 (v1.6.3, 2026-09-25 — +3 `tests/test_version_contract.py`: `__version__` == pyproject == CHANGELOG head, `scripts/claims-check .` exit 0, every test cited in `_marketing/claims.yaml` exists). Previously 250 (v1.6.2, 2026-09-25 — +8 `tests/test_qlogos_proxy_headers.py`: gateway key never forwarded to Q-Logos, `X-Upstream-Authorization` → upstream `Authorization`, `X-PQC-*` dropped, middleware 401/403 before proxy, CORS). Run: `python3 -m pytest tests -q`. Previously 242 (v1.6.1, 2026-09-23 — +11 for fail-closed-by-default: explicit dev envs open, unset/unknown envs 503; `tests/conftest.py` pins `ENVIRONMENT=test`). Previously 231 (v1.6.0). The v1.4.0 real-compute cut ended at 221 (5 tests that asserted the old mock behaviour were updated to assert the real numpy statevector / QEC Monte-Carlo behaviour); v1.6.0 added the production fail-closed auth + `/health`-in-PUBLIC_PATHS coverage.
 
 ---
 
 ## Prerequisites
 
 - Python 3.10+ (CI matrix: 3.10 / 3.11 / 3.12)
-- Dependencies: `pip install -e ".[test]"` or `pip install -r requirements.txt`
+- Dependencies: `pip install -e ".[dev]"` (what CI installs; there is no `test` extra). `requirements.txt` alone lacks pytest
 - No external services required
 
 ---
@@ -97,6 +97,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8090/gateway/q
 | `tests/test_cli.py` | CLI argument parsing, subcommands, exit codes |
 | `tests/test_init.py` | Package imports, version, public API |
 | `tests/test_integration.py` | Full request lifecycle, multi-backend distribution |
+| `tests/test_qlogos_proxy_headers.py` | Q-Logos proxy: gateway key never forwarded, `X-Upstream-Authorization` relay, `X-PQC-*` dropped (v1.6.2) |
+| `tests/test_version_contract.py` | `__version__` == pyproject == CHANGELOG head, `scripts/claims-check` exit 0 (v1.6.3) |
+| `tests/test_audit_fixes_2026_11_24.py` | httpx runtime dep, XFF from private vs public peer, limiter eviction, job-store cap (v1.6.4) |
 
 ---
 

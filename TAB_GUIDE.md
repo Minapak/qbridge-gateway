@@ -6,7 +6,7 @@
 
 ## Service Information
 
-- **Service**: Q-Bridge Gateway Agent v1.6.1 (real numpy compute; auth fail-closed by default — code only; ECS service stopped at desiredCount 0, task def `qbridge-gateway:6` = v1.6.0)
+- **Service**: Q-Bridge Gateway Agent v1.6.4 (real numpy compute; auth fail-closed by default — code only; ECS service stopped at desiredCount 0, task def `qbridge-gateway:6` = v1.6.0)
 - **Framework**: FastAPI
 - **Port**: 8090 (default)
 - **Protocol**: SwiftQuantum Gateway Protocol v1.0
@@ -55,8 +55,8 @@ Endpoints for executing quantum circuits on the connected device and transpiling
 
 | Action | Method | URL | Auth |
 |--------|--------|-----|------|
-| Execute quantum circuit (real statevector sim) | POST | `/gateway/execute` | No |
-| Transpile circuit (real basis decomposition) | POST | `/gateway/transpile` | No |
+| Execute quantum circuit (real statevector sim) | POST | `/gateway/execute` | Yes |
+| Transpile circuit (real basis decomposition) | POST | `/gateway/transpile` | Yes |
 
 ### Execute Request Body
 
@@ -107,8 +107,8 @@ Endpoints for tracking and managing submitted quantum jobs.
 
 | Action | Method | URL | Auth |
 |--------|--------|-----|------|
-| Get job status and results | GET | `/gateway/job/{job_id}` | No |
-| Cancel a running job | POST | `/gateway/job/{job_id}/cancel` | No |
+| Get job status and results | GET | `/gateway/job/{job_id}` | Yes |
+| Acknowledge cancel for a known job (execution is synchronous, so it has already finished) | POST | `/gateway/job/{job_id}/cancel` | Yes |
 
 ### Job Status Values
 
@@ -129,9 +129,9 @@ QEC (Quantum Error Correction) endpoints delegated from the Q-Bridge backend (br
 
 | Action | Method | URL | Auth |
 |--------|--------|-----|------|
-| Repetition-code Monte-Carlo QEC sim | POST | `/gateway/qec/simulate` | No |
-| Decode single syndrome (deterministic) | POST | `/gateway/qec/decode-syndrome` | No |
-| BB qLDPC analytic threshold estimate | POST | `/gateway/qec/bb-decoder` | No |
+| Repetition-code Monte-Carlo QEC sim | POST | `/gateway/qec/simulate` | Yes |
+| Decode single syndrome (deterministic) | POST | `/gateway/qec/decode-syndrome` | Yes |
+| BB qLDPC analytic threshold estimate | POST | `/gateway/qec/bb-decoder` | Yes |
 
 ### QEC Simulate Request Fields
 
@@ -189,7 +189,7 @@ A unified endpoint for handling any SwiftQuantum Gateway Protocol message. Dispa
 
 | Action | Method | URL | Auth |
 |--------|--------|-----|------|
-| Handle protocol message | POST | `/gateway/message` | No |
+| Handle protocol message | POST | `/gateway/message` | Yes |
 
 ### Supported Message Types
 
@@ -244,7 +244,7 @@ All endpoints require Bearer token authentication via the `GatewayAuthRateLimitM
 
 ### Rate Limiting
 
-- **Default**: 60 requests/minute per client (sliding window)
+- **Default**: 60 requests/minute per client (sliding window). Behind the ALB the client is the last `X-Forwarded-For` hop, trusted only from a private/loopback peer (v1.6.4)
 - **Configurable**: Override via config file
 - **Response**: `429 Too Many Requests` when limit exceeded
 
@@ -266,7 +266,7 @@ All endpoints require Bearer token authentication via the `GatewayAuthRateLimitM
 | 4 | POST | `/gateway/execute` | Execute circuit |
 | 5 | POST | `/gateway/transpile` | Transpile circuit |
 | 6 | GET | `/gateway/job/{job_id}` | Job status |
-| 7 | POST | `/gateway/job/{job_id}/cancel` | Cancel job |
+| 7 | POST | `/gateway/job/{job_id}/cancel` | Acknowledge cancel (no-op) |
 | 8 | POST | `/gateway/qec/simulate` | QEC simulation |
 | 9 | POST | `/gateway/qec/decode-syndrome` | Syndrome decode |
 | 10 | POST | `/gateway/qec/bb-decoder` | BB code decoder |

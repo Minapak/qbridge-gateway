@@ -18,10 +18,10 @@ import pytest
 
 from gateway_agent.protocol import GatewayMessage, MessageType
 
-
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  MessageType enum
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestMessageType:
     """Tests for the MessageType enumeration."""
@@ -80,6 +80,7 @@ class TestMessageType:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  GatewayMessage construction
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestGatewayMessageConstruction:
     """Tests for GatewayMessage initialization and auto-fields."""
@@ -145,14 +146,20 @@ class TestGatewayMessageConstruction:
 #  Serialization: to_dict
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+
 class TestGatewayMessageToDict:
     """Tests for GatewayMessage.to_dict() serialization."""
 
     def test_to_dict_keys(self, sample_gateway_message):
         d = sample_gateway_message.to_dict()
         expected_keys = {
-            "type", "version", "timestamp", "source",
-            "target", "payload", "correlation_id",
+            "type",
+            "version",
+            "timestamp",
+            "source",
+            "target",
+            "payload",
+            "correlation_id",
         }
         assert expected_keys.issubset(d.keys())
 
@@ -179,6 +186,7 @@ class TestGatewayMessageToDict:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  Deserialization: from_dict
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestGatewayMessageFromDict:
     """Tests for GatewayMessage.from_dict() deserialization."""
@@ -218,9 +226,14 @@ class TestGatewayMessageFromDict:
         assert msg.version == "1.0"
 
     def test_from_dict_all_qec_types(self):
-        for qec_type in ["qec_simulate", "qec_simulate_result",
-                          "qec_decode_syndrome", "qec_decode_result",
-                          "bb_decoder", "bb_decoder_result"]:
+        for qec_type in [
+            "qec_simulate",
+            "qec_simulate_result",
+            "qec_decode_syndrome",
+            "qec_decode_result",
+            "bb_decoder",
+            "bb_decoder_result",
+        ]:
             data = {"type": qec_type, "payload": {"test": True}}
             msg = GatewayMessage.from_dict(data)
             assert msg.type.value == qec_type
@@ -229,6 +242,7 @@ class TestGatewayMessageFromDict:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  Round-trip serialization
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestGatewayMessageRoundTrip:
     """Verify to_dict -> from_dict round-trip fidelity."""
@@ -267,6 +281,7 @@ class TestGatewayMessageRoundTrip:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  Factory methods
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestGatewayMessageFactories:
     """Tests for create_error and create_health_response."""

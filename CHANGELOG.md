@@ -1,3 +1,22 @@
+## v1.6.4 — 2026-11-24 — Q-Logos proxy works in the Docker image, rate limit behind the ALB, CI lint green (code only; ECS service still desired=0)
+
+- **Q-Logos proxy in the shipped image:** `httpx>=0.25` is now a runtime dependency (`pyproject.toml`
+  `[project].dependencies` and `requirements.txt`). Before, it was only in the `dev` extra, so an image built
+  with `pip install .` answered every `/gateway/qlogos/*` call with 503 "httpx not installed" while tests passed.
+- **Rate limit behind the ALB:** the client key is now the **last** `X-Forwarded-For` entry (the hop the ALB
+  appends), and only when the direct peer is a private/loopback address. Before, every request behind the ALB
+  shared the ALB's address as one bucket. A public peer cannot pick its bucket with the header; it is keyed by
+  its own address.
+- **Bounded in-memory tables:** the sliding-window limiter drops idle clients once it tracks more than 10,000,
+  and stored job results keep only the latest 1,000 jobs.
+- **CI "Code Quality" job:** ruff, black and mypy findings fixed in code (the workflow is unchanged, nothing was
+  made advisory). Mostly formatting and annotation modernisation; the five HTTP handlers chain the original
+  exception (`raise HTTPException(500, …) from e`) with the same response. No API change.
+- **Tests:** `tests/test_audit_fixes_2026_11_24.py` (5: httpx in runtime deps, XFF from a private vs public
+  peer, limiter eviction, job-store cap). Version asserts → 1.6.4. **258 passing** (Python 3.11 and 3.12).
+- Deploy prerequisite unchanged: `GATEWAY_API_KEY` + `ENVIRONMENT=production` in the task definition before
+  scaling the service up.
+
 ## v1.6.3 — 2026-09-25 — ③ claim registry + CI version contract (code only; ECS service still desired=0)
 
 - **`_marketing/claims.yaml`** (9 claims: auth fail-closed, `/health` public, Q-Logos proxy never forwards the

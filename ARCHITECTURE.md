@@ -1,10 +1,10 @@
 # Gateway Agent Architecture
 
-**Version:** 1.6.1 (real numpy compute; auth fail-closed by default — code only, ECS service desired=0) | **Last Updated:** 2026-09-23
+**Version:** 1.6.4 (real numpy compute; auth fail-closed by default; httpx runtime dependency; ALB-aware rate limit — code only, ECS service desired=0) | **Last Updated:** 2026-11-24
 
 ## Overview
 
-The Gateway Agent is a FastAPI REST device gateway that bridges the SwiftQuantum ecosystem with quantum hardware backends (or simulators). It provides provider discovery, backend management, real circuit execution, QEC delegation, and a Q-Logos backend pass-through proxy. In production it runs on AWS ECS Fargate behind the shared `sq-unified-alb`.
+The Gateway Agent is a FastAPI REST device gateway that bridges the SwiftQuantum ecosystem with quantum hardware backends (or simulators). It provides provider discovery, backend management, real circuit execution, QEC delegation, and a Q-Logos backend pass-through proxy. Its AWS ECS Fargate service behind the shared `sq-unified-alb` exists but is stopped (desiredCount 0); the last deployed build is v1.6.0. It has no database and no user accounts: callers authenticate with one shared API key.
 
 As of **v1.4.0 (2026-06-11)** the compute paths are no longer mocked. The `LocalSimulator` is a real dense numpy statevector engine, QEC simulation is a real seeded repetition-code Monte-Carlo, and the BB qLDPC endpoint is an honest deterministic analytic threshold estimate (clearly labelled, not a full BP-OSD simulation).
 
@@ -90,11 +90,11 @@ Gateway Agent serves as the **real computation engine** for the Q-Bridge backend
 | `/gateway/execute` | POST | Execute quantum job on backend |
 | `/gateway/transpile` | POST | Transpile circuit for device-native gates |
 | `/gateway/job/{job_id}` | GET | Get job status and results |
-| `/gateway/job/{job_id}/cancel` | POST | Cancel a running job |
+| `/gateway/job/{job_id}/cancel` | POST | Returns `cancelled: true` for a known job id (404 otherwise); execution is synchronous, so nothing is actually stopped |
 | `/gateway/qec/simulate` | POST | Real seeded repetition-code Monte-Carlo |
 | `/gateway/qec/decode-syndrome` | POST | Deterministic single-syndrome decode |
 | `/gateway/qec/bb-decoder` | POST | Honest analytic BB qLDPC threshold estimate |
-| `/gateway/qlogos/{path:path}` | ANY | Q-Logos backend pass-through proxy |
+| `/gateway/qlogos/{path:path}` | ANY | Q-Logos backend pass-through proxy (needs `httpx`, a runtime dependency since v1.6.4) |
 | `/gateway/message` | POST | Generic gateway protocol message |
 
 > Note: there is no `/gateway/submit` endpoint — job submission is done via `/gateway/execute`.
@@ -114,11 +114,13 @@ devices:
     topology: "full"
 ```
 
-### Environment Variables (`.env.example`)
-- `GATEWAY_HOST` — Gateway server host
-- `GATEWAY_PORT` — Gateway server port
-- `LOG_LEVEL` — Logging level
-- `AUTH_SECRET` — Authentication secret
+### Environment Variables (read by `gateway_agent/server.py`)
+- `GATEWAY_API_KEY` — the shared Bearer key (empty → see auth rules below)
+- `ENVIRONMENT` (fallback `APP_ENV`) — only `development`/`dev`/`local`/`test` allow an empty key
+- `QLOGOS_BACKEND_URL` — Q-Logos proxy upstream (default `https://qlogos-api.swiftquantum.tech`)
+- `QLOGOS_PROXY_TIMEOUT_SEC` — proxy timeout (default `10.0`)
+- Any `${ENV_VAR}` placeholder in the JSON/YAML config is resolved at startup. `.env.example` also lists
+  `GATEWAY_AUTH_TOKEN`, `SWIFTQUANTUM_API_KEY`, `CUSTOM_HARDWARE_URL` for config placeholders and CLI registration.
 
 ## Auth & Rate Limiting Middleware
 
@@ -130,14 +132,14 @@ Request → GatewayAuthRateLimitMiddleware
 ```
 
 - **GATEWAY_API_KEY**: Loaded from environment variable or config file. An empty key is permitted only when `ENVIRONMENT`/`APP_ENV` is explicitly `development`/`dev`/`local`/`test` (v1.6.1; before that an *unset* environment counted as development); in every other case — production, staging, unknown or unset — an empty key **fails closed** — every non-public (delegated) endpoint returns `503 auth_not_configured` while health stays public (v1.6.0). The environment is read from `ENVIRONMENT` (or the `APP_ENV` fallback).
-- **Rate limit**: 60 requests/minute default, configurable per deployment
+- **Rate limit**: 60 requests/minute default, configurable per deployment. Client key (v1.6.4): the last `X-Forwarded-For` entry (the hop the ALB appends) when the direct peer is a private/loopback address, otherwise the peer address. The in-memory limiter drops idle clients once it tracks more than 10,000; stored job results keep the latest 1,000.
 - **CORS**: Restricted from `["*"]` to swiftquantum.tech production domains (+ localhost)
 - **Allowed methods**: GET, POST, OPTIONS only (CORS)
 - **PUBLIC_PATHS** (no auth): `/gateway/health`, `/health`, `/docs`, `/openapi.json` (the `/health` alias was added to PUBLIC_PATHS in v1.6.0 so the sq-unified-alb health matrix keeps passing once auth is enforced)
 
 ## Production Deployment (AWS ECS Fargate)
 
-Production runs on AWS ECS Fargate, region ap-northeast-2, account 470485006174. The current release is v1.6.0, deployed as task def `qbridge-gateway:6` on 2026-07-12 (the v1.4.0 real-compute build shipped earlier as `qbridge-gateway:4` on 2026-06-11).
+Production runs on AWS ECS Fargate, region ap-northeast-2, account 470485006174. The last deployed release is v1.6.0, task def `qbridge-gateway:6` on 2026-07-12 (the v1.4.0 real-compute build shipped earlier as `qbridge-gateway:4` on 2026-06-11). The service has been at **desiredCount 0** since at least 2026-09-23; v1.6.1–1.6.4 are code only. Before scaling up, deploy ≥ v1.6.1 with `GATEWAY_API_KEY` and `ENVIRONMENT=production` set.
 
 ```
 qbridge-api.swiftquantum.tech ──▶ sq-unified-alb (listener rule priority 21)
@@ -145,7 +147,7 @@ qbridge-api.swiftquantum.tech ──▶ sq-unified-alb (listener rule priority 2
                                        ▼  uni-qbridge-gw-tg (port 8090, hc /gateway/health)
                                   ECS service qbridge-gateway-service
                                   (cluster swiftquantum-production-cluster)
-                                  task def qbridge-gateway:6 · ARM64 256 CPU / 512 MB · 1 task
+                                  task def qbridge-gateway:6 · ARM64 256 CPU / 512 MB · desired 0
                                        │  image: ECR swiftquantum/qbridge-gateway
                                        ▼
                                   CloudWatch /ecs/qbridge-gateway (30d)

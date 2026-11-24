@@ -22,10 +22,10 @@ import pytest
 
 from gateway_agent.cli import main, cmd_init, cmd_start, cmd_status, cmd_register
 
-
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  Argument Parsing
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestCLIArgumentParsing:
 
@@ -46,7 +46,9 @@ class TestCLIArgumentParsing:
                 assert args.force is False
 
     def test_init_custom_config(self):
-        with patch("sys.argv", ["qbridge-gateway", "init", "--config", "my_config.json"]):
+        with patch(
+            "sys.argv", ["qbridge-gateway", "init", "--config", "my_config.json"]
+        ):
             with patch("gateway_agent.cli.cmd_init") as mock_init:
                 main()
                 args = mock_init.call_args[0][0]
@@ -72,14 +74,22 @@ class TestCLIArgumentParsing:
                 assert args.log_level == "INFO"
 
     def test_start_custom_args(self):
-        with patch("sys.argv", [
-            "qbridge-gateway", "start",
-            "--config", "custom.yaml",
-            "--host", "127.0.0.1",
-            "--port", "9999",
-            "--reload",
-            "--log-level", "DEBUG",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "qbridge-gateway",
+                "start",
+                "--config",
+                "custom.yaml",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "9999",
+                "--reload",
+                "--log-level",
+                "DEBUG",
+            ],
+        ):
             with patch("gateway_agent.cli.cmd_start") as mock_start:
                 main()
                 args = mock_start.call_args[0][0]
@@ -90,11 +100,17 @@ class TestCLIArgumentParsing:
                 assert args.log_level == "DEBUG"
 
     def test_start_short_flags(self):
-        with patch("sys.argv", [
-            "qbridge-gateway", "start",
-            "-c", "short.yaml",
-            "-p", "7777",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "qbridge-gateway",
+                "start",
+                "-c",
+                "short.yaml",
+                "-p",
+                "7777",
+            ],
+        ):
             with patch("gateway_agent.cli.cmd_start") as mock_start:
                 main()
                 args = mock_start.call_args[0][0]
@@ -109,7 +125,9 @@ class TestCLIArgumentParsing:
                 assert args.url == "http://localhost:8090"
 
     def test_status_custom_url(self):
-        with patch("sys.argv", ["qbridge-gateway", "status", "--url", "http://myhost:9000"]):
+        with patch(
+            "sys.argv", ["qbridge-gateway", "status", "--url", "http://myhost:9000"]
+        ):
             with patch("gateway_agent.cli.cmd_status") as mock_status:
                 main()
                 args = mock_status.call_args[0][0]
@@ -123,10 +141,15 @@ class TestCLIArgumentParsing:
             assert exc_info.value.code != 0
 
     def test_register_with_url(self):
-        with patch("sys.argv", [
-            "qbridge-gateway", "register",
-            "--url", "https://api.swiftquantum.tech",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "qbridge-gateway",
+                "register",
+                "--url",
+                "https://api.swiftquantum.tech",
+            ],
+        ):
             with patch("gateway_agent.cli.cmd_register") as mock_register:
                 main()
                 args = mock_register.call_args[0][0]
@@ -134,22 +157,34 @@ class TestCLIArgumentParsing:
                 assert args.token is None
 
     def test_register_with_token(self):
-        with patch("sys.argv", [
-            "qbridge-gateway", "register",
-            "--url", "https://api.swiftquantum.tech",
-            "--token", "mytoken123",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "qbridge-gateway",
+                "register",
+                "--url",
+                "https://api.swiftquantum.tech",
+                "--token",
+                "mytoken123",
+            ],
+        ):
             with patch("gateway_agent.cli.cmd_register") as mock_register:
                 main()
                 args = mock_register.call_args[0][0]
                 assert args.token == "mytoken123"
 
     def test_register_short_config(self):
-        with patch("sys.argv", [
-            "qbridge-gateway", "register",
-            "--url", "https://api.example.com",
-            "-c", "alt_config.yaml",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "qbridge-gateway",
+                "register",
+                "--url",
+                "https://api.example.com",
+                "-c",
+                "alt_config.yaml",
+            ],
+        ):
             with patch("gateway_agent.cli.cmd_register") as mock_register:
                 main()
                 args = mock_register.call_args[0][0]
@@ -159,6 +194,7 @@ class TestCLIArgumentParsing:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  cmd_init
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestCmdInit:
 
@@ -227,6 +263,7 @@ class TestCmdInit:
 #  cmd_start
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+
 class TestCmdStart:
 
     def test_cmd_start_creates_server_and_starts(self):
@@ -242,7 +279,9 @@ class TestCmdStart:
             cmd_start(args)
             MockServer.assert_called_once_with(config_path="config.json")
             mock_instance.start.assert_called_once_with(
-                host="0.0.0.0", port=8090, reload=False,
+                host="0.0.0.0",
+                port=8090,
+                reload=False,
             )
 
     def test_cmd_start_with_reload(self):
@@ -257,13 +296,16 @@ class TestCmdStart:
             MockServer.return_value = mock_instance
             cmd_start(args)
             mock_instance.start.assert_called_once_with(
-                host="127.0.0.1", port=3000, reload=True,
+                host="127.0.0.1",
+                port=3000,
+                reload=True,
             )
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  cmd_status
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestCmdStatus:
 
@@ -299,7 +341,9 @@ class TestCmdStatus:
         args = MagicMock()
         args.url = "http://nonexistent-host:99999"
 
-        with patch("urllib.request.urlopen", side_effect=Exception("Connection refused")):
+        with patch(
+            "urllib.request.urlopen", side_effect=Exception("Connection refused")
+        ):
             with pytest.raises(SystemExit) as exc_info:
                 cmd_status(args)
             assert exc_info.value.code == 1
@@ -308,6 +352,7 @@ class TestCmdStatus:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  cmd_register
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestCmdRegister:
 
@@ -373,7 +418,9 @@ device:
         args.config = str(config_file)
         args.token = None
 
-        with patch("urllib.request.urlopen", return_value=mock_response) as mock_urlopen:
+        with patch(
+            "urllib.request.urlopen", return_value=mock_response
+        ) as mock_urlopen:
             cmd_register(args)
             # Verify no Authorization header was sent
             call_args = mock_urlopen.call_args
@@ -385,6 +432,7 @@ device:
 #  Logging Configuration
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+
 class TestCLILogging:
 
     def test_log_level_from_args(self):
@@ -394,6 +442,7 @@ class TestCLILogging:
                     main()
                     mock_logging.assert_called_once()
                     import logging
+
                     assert mock_logging.call_args[1]["level"] == logging.WARNING
 
     def test_default_log_level(self):
@@ -402,4 +451,5 @@ class TestCLILogging:
                 with patch("logging.basicConfig") as mock_logging:
                     main()
                     import logging
+
                     assert mock_logging.call_args[1]["level"] == logging.INFO

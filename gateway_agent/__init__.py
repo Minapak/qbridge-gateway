@@ -18,20 +18,20 @@ Or programmatically:
     server.start(host="0.0.0.0", port=8090)
 """
 
-__version__ = "1.6.3"
+__version__ = "1.6.4"
 __author__ = "EUNMIN Park"
 __email__ = "admin@swiftquantumnative.com"
 __license__ = "MIT"
 
-from .protocol import GatewayMessage, MessageType
 from .device_interface import DeviceInterface, LocalSimulator
+from .protocol import GatewayMessage, MessageType
 from .server import GatewayServer
 
 __all__ = [
-    "__version__",
-    "GatewayMessage",
-    "MessageType",
     "DeviceInterface",
-    "LocalSimulator",
+    "GatewayMessage",
     "GatewayServer",
+    "LocalSimulator",
+    "MessageType",
+    "__version__",
 ]

@@ -8,11 +8,16 @@ upstream ``Authorization``. ``X-PQC-*`` headers are not relayed.
 
 import pytest
 import httpx
+
 # Bind the REAL client classes before any test monkeypatches httpx.AsyncClient.
 from httpx import AsyncClient as _RealAsyncClient, ASGITransport as _RealASGITransport
 
 import gateway_agent.server as _server_mod
-from gateway_agent.server import GatewayServer, _qlogos_upstream_headers, UPSTREAM_AUTH_HEADER
+from gateway_agent.server import (
+    GatewayServer,
+    _qlogos_upstream_headers,
+    UPSTREAM_AUTH_HEADER,
+)
 
 GW_KEY = "gw-secret-key-123"
 USER_JWT = "Bearer eyJhbGciOiJIUzI1NiJ9.USER.JWT"
@@ -31,6 +36,7 @@ class _FakeResponse:
 
 class _FakeAsyncClient:
     """Records the single upstream call the proxy makes."""
+
     calls = []
 
     def __init__(self, *a, **kw):
@@ -43,11 +49,15 @@ class _FakeAsyncClient:
         return False
 
     async def request(self, method, url, params=None, headers=None, content=None):
-        _FakeAsyncClient.calls.append({
-            "method": method, "url": url, "params": params,
-            "headers": {k.lower(): v for k, v in (headers or {}).items()},
-            "content": content,
-        })
+        _FakeAsyncClient.calls.append(
+            {
+                "method": method,
+                "url": url,
+                "params": params,
+                "headers": {k.lower(): v for k, v in (headers or {}).items()},
+                "content": content,
+            }
+        )
         return _FakeResponse()
 
 
@@ -63,33 +73,48 @@ def prod_client(monkeypatch):
     """Production-like gateway: key set, ENVIRONMENT=production."""
     monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setattr(_server_mod, "_GATEWAY_API_KEY", GW_KEY)
-    return _RealAsyncClient(transport=_RealASGITransport(app=GatewayServer().app), base_url="http://testserver")
+    return _RealAsyncClient(
+        transport=_RealASGITransport(app=GatewayServer().app),
+        base_url="http://testserver",
+    )
 
 
 # ── pure helper ───────────────────────────────────────────────────────────
 
+
 def test_helper_drops_inbound_authorization_and_promotes_upstream_header():
-    out = _qlogos_upstream_headers({
-        "authorization": f"Bearer {GW_KEY}",
-        UPSTREAM_AUTH_HEADER: USER_JWT,
+    out = _qlogos_upstream_headers(
+        {
+            "authorization": f"Bearer {GW_KEY}",
+            UPSTREAM_AUTH_HEADER: USER_JWT,
+            "content-type": "application/json",
+            "accept-language": "ko",
+            "x-pqc-algorithm": "ML-KEM-768",
+            "x-pqc-standard": "FIPS-203",
+            "x-forwarded-for": "1.2.3.4",
+        }
+    )
+    assert out == {
         "content-type": "application/json",
         "accept-language": "ko",
-        "x-pqc-algorithm": "ML-KEM-768",
-        "x-pqc-standard": "FIPS-203",
-        "x-forwarded-for": "1.2.3.4",
-    })
-    assert out == {"content-type": "application/json", "accept-language": "ko", "authorization": USER_JWT}
+        "authorization": USER_JWT,
+    }
 
 
 def test_helper_no_upstream_header_means_no_authorization_at_all():
-    out = _qlogos_upstream_headers({"authorization": f"Bearer {GW_KEY}", "content-type": "text/plain"})
+    out = _qlogos_upstream_headers(
+        {"authorization": f"Bearer {GW_KEY}", "content-type": "text/plain"}
+    )
     assert out == {"content-type": "text/plain"}
 
 
 # ── end-to-end through the middleware ─────────────────────────────────────
 
+
 @pytest.mark.asyncio
-async def test_gateway_key_never_forwarded_user_jwt_becomes_upstream_auth(prod_client, upstream):
+async def test_gateway_key_never_forwarded_user_jwt_becomes_upstream_auth(
+    prod_client, upstream
+):
     r = await prod_client.post(
         "/gateway/qlogos/orders",
         headers={
@@ -116,7 +141,9 @@ async def test_gateway_key_never_forwarded_user_jwt_becomes_upstream_auth(prod_c
 
 
 @pytest.mark.asyncio
-async def test_without_upstream_header_upstream_gets_no_authorization(prod_client, upstream):
+async def test_without_upstream_header_upstream_gets_no_authorization(
+    prod_client, upstream
+):
     r = await prod_client.get(
         "/gateway/qlogos/routes?limit=5",
         headers={"Authorization": f"Bearer {GW_KEY}"},
@@ -129,21 +156,32 @@ async def test_without_upstream_header_upstream_gets_no_authorization(prod_clien
 
 @pytest.mark.asyncio
 async def test_gateway_auth_still_enforced_before_proxy(prod_client, upstream):
-    r = await prod_client.get("/gateway/qlogos/routes", headers={"X-Upstream-Authorization": USER_JWT})
+    r = await prod_client.get(
+        "/gateway/qlogos/routes", headers={"X-Upstream-Authorization": USER_JWT}
+    )
     assert r.status_code == 401
-    r = await prod_client.get("/gateway/qlogos/routes", headers={"Authorization": "Bearer wrong"})
+    r = await prod_client.get(
+        "/gateway/qlogos/routes", headers={"Authorization": "Bearer wrong"}
+    )
     assert r.status_code == 403
     assert upstream == []
 
 
 @pytest.mark.asyncio
-async def test_dev_mode_inbound_authorization_still_not_forwarded(monkeypatch, upstream):
+async def test_dev_mode_inbound_authorization_still_not_forwarded(
+    monkeypatch, upstream
+):
     """Even with auth disabled (dev), a bare Authorization is not relayed —
     the upstream identity must be explicit."""
     monkeypatch.setenv("ENVIRONMENT", "development")
     monkeypatch.setattr(_server_mod, "_GATEWAY_API_KEY", "")
-    client = _RealAsyncClient(transport=_RealASGITransport(app=GatewayServer().app), base_url="http://testserver")
-    r = await client.get("/gateway/qlogos/routes", headers={"Authorization": "Bearer some-jwt"})
+    client = _RealAsyncClient(
+        transport=_RealASGITransport(app=GatewayServer().app),
+        base_url="http://testserver",
+    )
+    r = await client.get(
+        "/gateway/qlogos/routes", headers={"Authorization": "Bearer some-jwt"}
+    )
     assert r.status_code == 200
     assert "authorization" not in upstream[0]["headers"]
 
@@ -158,4 +196,5 @@ def test_cors_allows_upstream_authorization_header():
 
 def test_version_is_1_6_3():
     import gateway_agent
-    assert gateway_agent.__version__ == "1.6.3"
+
+    assert gateway_agent.__version__ == "1.6.4"

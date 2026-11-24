@@ -42,6 +42,7 @@ def integration_client(integration_server):
 #  End-to-end circuit execution
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+
 @pytest.mark.asyncio
 class TestE2ECircuitExecution:
 
@@ -102,7 +103,10 @@ class TestE2ECircuitExecution:
         async with integration_client as client:
             circuit = {
                 "num_qubits": 2,
-                "gates": [{"gate": "h", "qubits": [0]}, {"gate": "cx", "qubits": [0, 1]}],
+                "gates": [
+                    {"gate": "h", "qubits": [0]},
+                    {"gate": "cx", "qubits": [0, 1]},
+                ],
             }
             exec_resp = await client.post(
                 "/gateway/execute",
@@ -119,7 +123,10 @@ class TestE2ECircuitExecution:
         circuits = [
             {  # Bell state
                 "num_qubits": 2,
-                "gates": [{"gate": "h", "qubits": [0]}, {"gate": "cx", "qubits": [0, 1]}],
+                "gates": [
+                    {"gate": "h", "qubits": [0]},
+                    {"gate": "cx", "qubits": [0, 1]},
+                ],
             },
             {  # GHZ
                 "num_qubits": 3,
@@ -160,6 +167,7 @@ class TestE2ECircuitExecution:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  End-to-end QEC delegation
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 @pytest.mark.asyncio
 class TestE2EQECDelegation:
@@ -254,6 +262,7 @@ class TestE2EQECDelegation:
 #  Error recovery
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+
 @pytest.mark.asyncio
 class TestE2EErrorRecovery:
 
@@ -264,7 +273,10 @@ class TestE2EErrorRecovery:
             bad_resp = await client.post(
                 "/gateway/execute",
                 json={
-                    "circuit": {"num_qubits": 999, "gates": [{"gate": "h", "qubits": [0]}]},
+                    "circuit": {
+                        "num_qubits": 999,
+                        "gates": [{"gate": "h", "qubits": [0]}],
+                    },
                     "shots": 100,
                 },
             )
@@ -274,7 +286,10 @@ class TestE2EErrorRecovery:
             good_resp = await client.post(
                 "/gateway/execute",
                 json={
-                    "circuit": {"num_qubits": 2, "gates": [{"gate": "h", "qubits": [0]}]},
+                    "circuit": {
+                        "num_qubits": 2,
+                        "gates": [{"gate": "h", "qubits": [0]}],
+                    },
                     "shots": 100,
                 },
             )
@@ -291,7 +306,10 @@ class TestE2EErrorRecovery:
             exec_resp = await client.post(
                 "/gateway/execute",
                 json={
-                    "circuit": {"num_qubits": 2, "gates": [{"gate": "h", "qubits": [0]}]},
+                    "circuit": {
+                        "num_qubits": 2,
+                        "gates": [{"gate": "h", "qubits": [0]}],
+                    },
                     "shots": 50,
                 },
             )
@@ -317,6 +335,7 @@ class TestE2EErrorRecovery:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  Health check flow
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 @pytest.mark.asyncio
 class TestE2EHealthCheck:
@@ -350,6 +369,7 @@ class TestE2EHealthCheck:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  Transpile flow
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 @pytest.mark.asyncio
 class TestE2ETranspile:

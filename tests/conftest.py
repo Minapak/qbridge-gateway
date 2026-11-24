@@ -29,8 +29,8 @@ from gateway_agent.device_interface import (
 )
 from gateway_agent.server import GatewayServer
 
-
 # ─── Fixtures: Protocol ───
+
 
 @pytest.fixture
 def sample_message_dict():
@@ -61,6 +61,7 @@ def sample_gateway_message():
 
 
 # ─── Fixtures: Device ───
+
 
 @pytest.fixture
 def local_simulator():
@@ -153,6 +154,7 @@ def failed_execution_result():
 
 # ─── Fixtures: Config ───
 
+
 @pytest.fixture
 def sample_yaml_config(tmp_path):
     """Create a temporary YAML config file."""
@@ -205,6 +207,7 @@ def sample_json_config(tmp_path):
 
 # ─── Fixtures: Server ───
 
+
 @pytest.fixture
 def gateway_server():
     """A GatewayServer with default LocalSimulator (no config file)."""
@@ -218,6 +221,7 @@ def gateway_server_with_config(sample_yaml_config):
 
 
 # ─── Fixtures: FastAPI test client ───
+
 
 @pytest.fixture
 def test_client(gateway_server):

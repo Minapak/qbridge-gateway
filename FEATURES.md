@@ -1,6 +1,6 @@
 # Gateway Agent Features
 
-**Version:** 1.6.3 (real numpy compute; auth fail-closed by default; Q-Logos proxy credential separation; claim registry `_marketing/claims.yaml` + CI version contract — code only, ECS service desired=0) | **Last Updated:** 2026-09-25
+**Version:** 1.6.4 (real numpy compute; auth fail-closed by default; Q-Logos proxy credential separation; claim registry + CI version contract; httpx runtime dependency; ALB-aware rate limit — code only, ECS service desired=0) | **Last Updated:** 2026-11-24
 
 ## Core Features
 
@@ -18,12 +18,13 @@
 ### Job Execution
 - **Real quantum circuit execution** on the connected backend (`/gateway/execute`). The built-in `LocalSimulator` is a real dense numpy statevector engine: it applies real gate unitaries (H/X/Y/Z/S/T/RX/RY/RZ, CX/CZ/SWAP/CCX), computes Born-rule probabilities, and samples outcomes with a **seeded** numpy RNG (same circuit + shots → identical counts). Capped at **20 qubits**; unsupported gates raise an error rather than fabricating output. A Bell circuit yields a reproducible ~50/50 over `{00, 11}`.
 - **Real transpilation** (`/gateway/transpile`): a basis-decomposition pass (SWAP → 3×CX, etc.) reporting real gate counts and circuit depth — not a no-op passthrough.
-- Job status monitoring, result retrieval, and cancellation
+- Job status monitoring and result retrieval (the latest 1,000 jobs are kept in memory). The cancel route only acknowledges a known job id: execution is synchronous, so the job has already finished
 - REST API over FastAPI
 
 ### Q-Logos Proxy
 - `ANY /gateway/qlogos/{path}` pass-through proxy to the Q-Logos backend. v1.6.2: the gateway API key in `Authorization` is never forwarded; the caller's Q-Logos JWT goes in `X-Upstream-Authorization` and is sent upstream as `Authorization`; only `Content-Type`/`Accept-Language` are relayed (no `X-PQC-*`).
 - Forwards GET/POST/PUT/PATCH/DELETE to `QLOGOS_BACKEND_URL` (added v1.4.0)
+- Uses `httpx`, a runtime dependency since v1.6.4; images built from v1.6.3 or older answer 503 "httpx not installed"
 
 ### Device Configuration
 - JSON/YAML-based device configuration
@@ -47,7 +48,7 @@
 | `/gateway/execute` | POST | Execute job | Yes |
 | `/gateway/transpile` | POST | Transpile circuit | Yes |
 | `/gateway/job/{job_id}` | GET | Job status | Yes |
-| `/gateway/job/{job_id}/cancel` | POST | Cancel job | Yes |
+| `/gateway/job/{job_id}/cancel` | POST | Acknowledge cancel (job already finished) | Yes |
 | `/gateway/qec/simulate` | POST | Real seeded repetition-code Monte-Carlo | Yes |
 | `/gateway/qec/decode-syndrome` | POST | Deterministic single-syndrome decode | Yes |
 | `/gateway/qec/bb-decoder` | POST | Honest analytic BB qLDPC estimate (not BP-OSD) | Yes |
@@ -76,17 +77,17 @@ interface; the gateway itself speaks REST.
 - **GatewayAuthRateLimitMiddleware**: Bearer token authentication with sliding-window rate limiter
 - CORS restricted to swiftquantum.tech domains (+ localhost; previously `["*"]`)
 - Allowed methods: GET, POST, OPTIONS only
-- 60 req/min default rate limit, configurable
+- 60 req/min default rate limit, configurable; behind the ALB the client is the last `X-Forwarded-For` hop (only trusted from a private/loopback peer, v1.6.4); idle clients are evicted past 10,000 tracked
 - GATEWAY_API_KEY support via env var and config file; empty key allowed only when `ENVIRONMENT` is explicitly `development`/`dev`/`local`/`test` (v1.6.1). Any other value, including unset, **fails closed** — delegated endpoints return `503 auth_not_configured`, health stays public (v1.6.0)
 - hmac.compare_digest constant-time token comparison
 - Public paths (no auth): `/gateway/health`, `/health`, `/docs`, `/openapi.json`
 
 ### Production Deployment (v1.6.0)
-- AWS ECS Fargate service exists (ap-northeast-2) but is **stopped (desiredCount 0)** as of 2026-09-23; its task def `:6` carries the v1.6.0 build deployed 2026-07-12. v1.6.1 is code-only
+- AWS ECS Fargate service exists (ap-northeast-2) but is **stopped (desiredCount 0)** as of 2026-09-23; its task def `:6` carries the v1.6.0 build deployed 2026-07-12. v1.6.1–1.6.4 are code only
 - Cluster `swiftquantum-production-cluster`, service `qbridge-gateway-service`, task def `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB)
 - Behind `sq-unified-alb` (target group `uni-qbridge-gw-tg`, port 8090) for host `qbridge-api.swiftquantum.tech`
 - `/health` alias present for the 9/9 sq-unified-alb health matrix
-- Hard dependency: `numpy>=1.24` (statevector + QEC compute)
+- Hard dependencies: `numpy>=1.24` (statevector + QEC compute), `httpx>=0.25` (Q-Logos proxy, since v1.6.4)
 
 ## Integration Points
 

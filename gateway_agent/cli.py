@@ -17,7 +17,6 @@ import json
 import logging
 import os
 import sys
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +33,8 @@ def main():
     # ─── init command ───
     init_parser = subparsers.add_parser("init", help="Generate a config file template")
     init_parser.add_argument(
-        "--config", "-c",
+        "--config",
+        "-c",
         default="config.json",
         help="Path to write the config file (default: config.json)",
     )
@@ -47,7 +47,8 @@ def main():
     # ─── start command ───
     start_parser = subparsers.add_parser("start", help="Start the gateway agent server")
     start_parser.add_argument(
-        "--config", "-c",
+        "--config",
+        "-c",
         default="config.json",
         help="Path to device configuration file (JSON or YAML)",
     )
@@ -57,7 +58,8 @@ def main():
         help="Host to bind to (default: 0.0.0.0)",
     )
     start_parser.add_argument(
-        "--port", "-p",
+        "--port",
+        "-p",
         type=int,
         default=8090,
         help="Port to listen on (default: 8090)",
@@ -97,7 +99,8 @@ def main():
         help="Authentication token",
     )
     register_parser.add_argument(
-        "--config", "-c",
+        "--config",
+        "-c",
         default="config.json",
         help="Device config file path",
     )
@@ -153,8 +156,21 @@ def cmd_init(args):
             "technology": "simulator",
             "connectivity": "full",
             "supported_gates": [
-                "h", "x", "y", "z", "cx", "rx", "ry", "rz",
-                "s", "t", "swap", "cz", "ccx", "id", "measure",
+                "h",
+                "x",
+                "y",
+                "z",
+                "cx",
+                "rx",
+                "ry",
+                "rz",
+                "s",
+                "t",
+                "swap",
+                "cz",
+                "ccx",
+                "id",
+                "measure",
             ],
             "max_shots": 1000000,
         },
@@ -222,7 +238,8 @@ def cmd_status(args):
 
         print("=" * 40)
 
-    except Exception as e:
+    # Broad on purpose: CLI: print any failure and exit 1.
+    except Exception as e:  # noqa: BLE001
         print(f"Error connecting to gateway agent at {args.url}: {e}")
         sys.exit(1)
 
@@ -263,7 +280,8 @@ def cmd_register(args):
         print("Registration successful!")
         print(json.dumps(result, indent=2))
 
-    except Exception as e:
+    # Broad on purpose: CLI: print any failure and exit 1.
+    except Exception as e:  # noqa: BLE001
         print(f"Registration failed: {e}")
         sys.exit(1)
 

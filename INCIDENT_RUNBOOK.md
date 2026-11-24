@@ -10,7 +10,7 @@ production. Pair with `MONITORING.md` (signals) and `OPS.md` (routine ops).
 | Region / Account | `ap-northeast-2` / `470485006174` |
 | Cluster | `swiftquantum-production-cluster` |
 | Service | `qbridge-gateway-service` |
-| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1 not deployed |
+| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1–1.6.4 not deployed |
 | Host | `qbridge-api.swiftquantum.tech` (ALB `sq-unified-alb`, rule prio 21) |
 | Target group | `uni-qbridge-gw-tg` (port 8090, HC `/gateway/health`) |
 | Log group | `/ecs/qbridge-gateway` |
@@ -85,6 +85,10 @@ predates that alias — the host will fail the 9/9 matrix.
 
 Native gateway endpoints are independent — this is a downstream issue.
 
+0. If every call answers **503 "httpx not installed"**, the image predates v1.6.4 (httpx was only a
+   dev extra, so `pip install .` images lacked it). That is a gateway packaging bug, not downstream:
+   deploy a ≥ v1.6.4 image.
+
 1. Confirm native endpoints still work:
    ```bash
    curl -m 6 https://qbridge-api.swiftquantum.tech/gateway/backends \
@@ -145,9 +149,12 @@ deploy a ≥ v1.6.1 image. To actually enforce auth:
 
 ### E. Rate-limit storm (429s)
 
-Sliding-window limiter defaults to 60 req/min per client IP.
+Sliding-window limiter defaults to 60 req/min per client. Since v1.6.4 the client is the last
+`X-Forwarded-For` hop when the peer is a private/loopback address (the ALB), else the peer address;
+images ≤ v1.6.3 put every ALB caller in one bucket, so a 429 storm on those builds hits everyone.
 
-1. Identify the offending `client_ip` in logs (`rate_limited`).
+1. The gateway answers 429 `{"error": "rate_limited"}` with `Retry-After` but does not log the
+   client key; find the offending client in the ALB access logs / request pattern.
 2. If a legitimate client needs more, raise
    `server.rate_limit.max_requests` in config and redeploy. Do not remove
    the limiter in production.

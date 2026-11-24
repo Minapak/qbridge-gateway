@@ -37,10 +37,10 @@ from gateway_agent.server import GatewayServer
 from gateway_agent.device_interface import LocalSimulator, DeviceInfo, ExecutionResult
 from gateway_agent.protocol import GatewayMessage, MessageType
 
-
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  GatewayServer construction & config
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestGatewayServerConstruction:
 
@@ -163,6 +163,7 @@ class TestGatewayServerStart:
 #  REST Endpoint Tests (using httpx AsyncClient)
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+
 @pytest.mark.asyncio
 class TestHealthEndpoint:
 
@@ -183,7 +184,7 @@ class TestHealthEndpoint:
         assert "protocol_version" in data
         assert "uptime_seconds" in data
         assert "device" in data
-        assert data["version"] == "1.6.3"
+        assert data["version"] == "1.6.4"
         assert data["protocol_version"] == "1.0"
 
     async def test_health_check_uptime_positive(self, test_client):
@@ -224,8 +225,14 @@ class TestBackendsEndpoint:
             resp = await client.get("/gateway/backends")
         backend = resp.json()["backends"][0]
         required_fields = [
-            "name", "num_qubits", "technology", "connectivity",
-            "supported_gates", "max_shots", "status", "metadata",
+            "name",
+            "num_qubits",
+            "technology",
+            "connectivity",
+            "supported_gates",
+            "max_shots",
+            "status",
+            "metadata",
         ]
         for field in required_fields:
             assert field in backend, f"Missing field: {field}"
@@ -432,6 +439,7 @@ class TestProvidersEndpoint:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  QEC Endpoints
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 @pytest.mark.asyncio
 class TestQECSimulateEndpoint:
@@ -674,7 +682,11 @@ class TestQECBBDecoderEndpoint:
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/bb-decoder",
-                json={"code_family": "bb_72_12_6", "decoder": "mwpm", "error_rate": 0.001},
+                json={
+                    "code_family": "bb_72_12_6",
+                    "decoder": "mwpm",
+                    "error_rate": 0.001,
+                },
             )
         assert resp.status_code == 200
         assert resp.json()["decoder"] == "mwpm"
@@ -683,7 +695,11 @@ class TestQECBBDecoderEndpoint:
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/bb-decoder",
-                json={"code_family": "bb_72_12_6", "decoder": "bp_osd", "error_rate": 0.001},
+                json={
+                    "code_family": "bb_72_12_6",
+                    "decoder": "bp_osd",
+                    "error_rate": 0.001,
+                },
             )
         metrics = resp.json()["decoder_metrics"]
         assert metrics["decoder_name"] == "bp_osd"
@@ -695,6 +711,7 @@ class TestQECBBDecoderEndpoint:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  Generic Protocol Message Endpoint
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 @pytest.mark.asyncio
 class TestMessageEndpoint:
@@ -846,7 +863,9 @@ from gateway_agent.server import (
 class TestProductionFailClosedHelpers:
     """v1.6.0 — an empty GATEWAY_API_KEY must never run open in production."""
 
-    @pytest.mark.parametrize("env", ["development", "dev", "local", "test", "DEVELOPMENT"])
+    @pytest.mark.parametrize(
+        "env", ["development", "dev", "local", "test", "DEVELOPMENT"]
+    )
     def test_explicit_dev_empty_key_is_open(self, monkeypatch, env):
         monkeypatch.setenv("ENVIRONMENT", env)
         monkeypatch.delenv("APP_ENV", raising=False)
@@ -913,9 +932,7 @@ class TestProductionFailClosedEndpoints:
         assert resp.status_code == 503
         assert resp.json()["error"] == "auth_not_configured"
 
-    async def test_production_empty_key_health_stays_up(
-        self, test_client, monkeypatch
-    ):
+    async def test_production_empty_key_health_stays_up(self, test_client, monkeypatch):
         monkeypatch.setenv("ENVIRONMENT", "production")
         monkeypatch.setattr(_server_mod, "_GATEWAY_API_KEY", "")
         async with test_client as client:

@@ -10,8 +10,6 @@ Usage:
     msg = get_translation("server_starting", "ko", port=8003)
 """
 
-from typing import Optional
-
 SUPPORTED_LANGUAGES = ["en", "ko", "ja", "zh", "de", "fr", "es"]
 DEFAULT_LANGUAGE = "en"
 
@@ -66,7 +64,6 @@ translations: dict[str, dict[str, str]] = {
         "fr": "Erreur serveur : {error}",
         "es": "Error del servidor: {error}",
     },
-
     # ── Connection ──────────────────────────────────────────────────────
     "client_connected": {
         "en": "Client connected: {client_id}",
@@ -104,7 +101,6 @@ translations: dict[str, dict[str, str]] = {
         "fr": "Nombre maximum de connexions atteint ({max})",
         "es": "Se alcanzó el máximo de conexiones ({max})",
     },
-
     # ── Protocol ────────────────────────────────────────────────────────
     "job_submitted": {
         "en": "Job submitted: {job_id}",
@@ -160,7 +156,6 @@ translations: dict[str, dict[str, str]] = {
         "fr": "Incompatibilité de version du protocole : attendu {expected}, reçu {actual}",
         "es": "Versión de protocolo incompatible: esperado {expected}, recibido {actual}",
     },
-
     # ── Device ──────────────────────────────────────────────────────────
     "device_connected": {
         "en": "QPU device connected: {device}",
@@ -198,7 +193,6 @@ translations: dict[str, dict[str, str]] = {
         "fr": "Aucun appareil QPU disponible",
         "es": "Ningún dispositivo QPU disponible",
     },
-
     # ── Auth ────────────────────────────────────────────────────────────
     "auth_success": {
         "en": "Authentication successful: {user}",
@@ -236,7 +230,6 @@ translations: dict[str, dict[str, str]] = {
         "fr": "Permissions insuffisantes pour cette opération",
         "es": "Permisos insuficientes para esta operación",
     },
-
     # ── Error ───────────────────────────────────────────────────────────
     "internal_error": {
         "en": "Internal server error",
@@ -274,7 +267,6 @@ translations: dict[str, dict[str, str]] = {
         "fr": "Requête invalide : {detail}",
         "es": "Solicitud inválida: {detail}",
     },
-
     # ── CLI ─────────────────────────────────────────────────────────────
     "cli_help": {
         "en": "Q-Bridge Gateway Agent — Quantum job relay server",
@@ -312,7 +304,6 @@ translations: dict[str, dict[str, str]] = {
         "fr": "Hôte à lier (par défaut : 0.0.0.0)",
         "es": "Host a vincular (predeterminado: 0.0.0.0)",
     },
-
     # ── Status ──────────────────────────────────────────────────────────
     "health_ok": {
         "en": "Service healthy",
@@ -362,7 +353,7 @@ translations: dict[str, dict[str, str]] = {
 }
 
 
-def get_translation(key: str, lang: Optional[str] = None, **kwargs: object) -> str:
+def get_translation(key: str, lang: str | None = None, **kwargs: object) -> str:
     """
     Get a translated string by key.
 

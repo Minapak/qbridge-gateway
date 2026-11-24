@@ -20,10 +20,10 @@ from gateway_agent.device_interface import (
     LocalSimulator,
 )
 
-
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  DeviceInfo dataclass
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class TestDeviceInfo:
 
@@ -93,6 +93,7 @@ class TestDeviceInfo:
 #  ExecutionResult dataclass
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+
 class TestExecutionResult:
 
     def test_successful_result(self, execution_result):
@@ -127,8 +128,11 @@ class TestExecutionResult:
 
     def test_default_metadata(self):
         result = ExecutionResult(
-            job_id="j1", counts={"0": 10}, shots=10,
-            execution_time_ms=1.0, success=True,
+            job_id="j1",
+            counts={"0": 10},
+            shots=10,
+            execution_time_ms=1.0,
+            success=True,
         )
         assert result.metadata == {}
         d = result.to_dict()
@@ -138,6 +142,7 @@ class TestExecutionResult:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 #  DeviceInterface ABC — validate_circuit & transpile
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 
 class ConcreteDevice(DeviceInterface):
     """Concrete implementation for testing the ABC."""
@@ -155,8 +160,11 @@ class ConcreteDevice(DeviceInterface):
 
     def execute(self, circuit, shots, options=None):
         return ExecutionResult(
-            job_id="concrete_001", counts={"0" * circuit.get("num_qubits", 1): shots},
-            shots=shots, execution_time_ms=1.0, success=True,
+            job_id="concrete_001",
+            counts={"0" * circuit.get("num_qubits", 1): shots},
+            shots=shots,
+            execution_time_ms=1.0,
+            success=True,
         )
 
     def get_status(self):
@@ -248,6 +256,7 @@ class TestDeviceInterfaceABC:
 #  LocalSimulator
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+
 class TestLocalSimulatorConstruction:
 
     def test_default_construction(self):
@@ -284,9 +293,27 @@ class TestLocalSimulatorDeviceInfo:
     def test_device_info_supported_gates(self, local_simulator):
         info = local_simulator.get_device_info()
         expected_gates = {
-            "h", "x", "y", "z", "cx", "cnot", "ccx", "toffoli",
-            "rx", "ry", "rz", "s", "sdg", "t", "tdg",
-            "swap", "cz", "id", "i", "measure", "barrier",
+            "h",
+            "x",
+            "y",
+            "z",
+            "cx",
+            "cnot",
+            "ccx",
+            "toffoli",
+            "rx",
+            "ry",
+            "rz",
+            "s",
+            "sdg",
+            "t",
+            "tdg",
+            "swap",
+            "cz",
+            "id",
+            "i",
+            "measure",
+            "barrier",
         }
         assert set(info.supported_gates) == expected_gates
 

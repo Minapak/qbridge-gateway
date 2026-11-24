@@ -15,7 +15,7 @@ import math
 import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 MAX_STATEVECTOR_QUBITS = 20
 
 
-def _circuit_seed(circuit: Dict[str, Any], shots: int) -> int:
+def _circuit_seed(circuit: dict[str, Any], shots: int) -> int:
     """Derive a deterministic 64-bit RNG seed from the circuit + shots.
 
     Reproducibility contract: the same circuit and shot count always
@@ -51,7 +51,7 @@ def _circuit_seed(circuit: Dict[str, Any], shots: int) -> int:
 _INV_SQRT2 = 1.0 / math.sqrt(2.0)
 
 
-def _gate_angle(gate: Dict[str, Any]) -> float:
+def _gate_angle(gate: dict[str, Any]) -> float:
     """Extract a rotation angle from a gate dict.
 
     Accepts `params` (list, OpenQASM/Qiskit style), or scalar `angle` /
@@ -69,11 +69,12 @@ def _gate_angle(gate: Dict[str, Any]) -> float:
     )
 
 
-def _single_qubit_unitary(name: str, gate: Dict[str, Any]) -> "np.ndarray":
+def _single_qubit_unitary(name: str, gate: dict[str, Any]) -> "np.ndarray":
     """Return the 2x2 unitary for a named single-qubit gate."""
     if name in ("h",):
-        return np.array([[_INV_SQRT2, _INV_SQRT2],
-                         [_INV_SQRT2, -_INV_SQRT2]], dtype=complex)
+        return np.array(
+            [[_INV_SQRT2, _INV_SQRT2], [_INV_SQRT2, -_INV_SQRT2]], dtype=complex
+        )
     if name in ("x",):
         return np.array([[0, 1], [1, 0]], dtype=complex)
     if name in ("y",):
@@ -92,21 +93,24 @@ def _single_qubit_unitary(name: str, gate: Dict[str, Any]) -> "np.ndarray":
         return np.eye(2, dtype=complex)
     if name in ("rx",):
         t = _gate_angle(gate) / 2.0
-        return np.array([[math.cos(t), -1j * math.sin(t)],
-                         [-1j * math.sin(t), math.cos(t)]], dtype=complex)
+        return np.array(
+            [[math.cos(t), -1j * math.sin(t)], [-1j * math.sin(t), math.cos(t)]],
+            dtype=complex,
+        )
     if name in ("ry",):
         t = _gate_angle(gate) / 2.0
-        return np.array([[math.cos(t), -math.sin(t)],
-                         [math.sin(t), math.cos(t)]], dtype=complex)
+        return np.array(
+            [[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]], dtype=complex
+        )
     if name in ("rz",):
         t = _gate_angle(gate) / 2.0
-        return np.array([[np.exp(-1j * t), 0],
-                         [0, np.exp(1j * t)]], dtype=complex)
+        return np.array([[np.exp(-1j * t), 0], [0, np.exp(1j * t)]], dtype=complex)
     raise ValueError(f"Unsupported single-qubit gate: {name}")
 
 
-def _apply_single(state: "np.ndarray", u: "np.ndarray",
-                  target: int, num_qubits: int) -> "np.ndarray":
+def _apply_single(
+    state: "np.ndarray", u: "np.ndarray", target: int, num_qubits: int
+) -> "np.ndarray":
     """Apply a 2x2 unitary to `target` of an n-qubit statevector.
 
     Qubit 0 is the least-significant bit of the basis-state index, matching
@@ -119,15 +123,15 @@ def _apply_single(state: "np.ndarray", u: "np.ndarray",
     return state.reshape(-1)
 
 
-def _apply_controlled(state: "np.ndarray", u: "np.ndarray",
-                      control: int, target: int,
-                      num_qubits: int) -> "np.ndarray":
+def _apply_controlled(
+    state: "np.ndarray", u: "np.ndarray", control: int, target: int, num_qubits: int
+) -> "np.ndarray":
     """Apply a controlled single-qubit unitary (control=1 branch)."""
     state = state.reshape([2] * num_qubits)
     c_axis = num_qubits - 1 - control
     t_axis = num_qubits - 1 - target
 
-    idx_one = [slice(None)] * num_qubits
+    idx_one: list[slice | int] = [slice(None)] * num_qubits
     idx_one[c_axis] = 1
     sub = state[tuple(idx_one)]  # control==1 subspace, (n-1) dims
 
@@ -139,8 +143,7 @@ def _apply_controlled(state: "np.ndarray", u: "np.ndarray",
     return state.reshape(-1)
 
 
-def _apply_swap(state: "np.ndarray", a: int, b: int,
-                num_qubits: int) -> "np.ndarray":
+def _apply_swap(state: "np.ndarray", a: int, b: int, num_qubits: int) -> "np.ndarray":
     """Swap two qubits in the statevector."""
     if a == b:
         return state
@@ -154,30 +157,32 @@ def _apply_swap(state: "np.ndarray", a: int, b: int,
 @dataclass
 class DeviceInfo:
     """Device hardware information."""
+
     name: str
     num_qubits: int
     technology: str = "custom"
     connectivity: str = "custom"
-    supported_gates: List[str] = field(default_factory=lambda: [
-        "h", "cx", "rx", "ry", "rz", "x", "y", "z", "t", "s"
-    ])
+    supported_gates: list[str] = field(
+        default_factory=lambda: ["h", "cx", "rx", "ry", "rz", "x", "y", "z", "t", "s"]
+    )
     max_shots: int = 100000
     status: str = "online"
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
 class ExecutionResult:
     """Result from device execution."""
+
     job_id: str
-    counts: Dict[str, int]
+    counts: dict[str, int]
     shots: int
     execution_time_ms: float
     success: bool
-    error: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         result = {
             "job_id": self.job_id,
             "counts": self.counts,
@@ -215,8 +220,9 @@ class DeviceInterface(ABC):
         ...
 
     @abstractmethod
-    def execute(self, circuit: Dict[str, Any], shots: int,
-                options: Optional[Dict[str, Any]] = None) -> ExecutionResult:
+    def execute(
+        self, circuit: dict[str, Any], shots: int, options: dict[str, Any] | None = None
+    ) -> ExecutionResult:
         """
         Execute a quantum circuit on the device.
 
@@ -231,12 +237,13 @@ class DeviceInterface(ABC):
         ...
 
     @abstractmethod
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         """Return current device status."""
         ...
 
-    def transpile(self, circuit: Dict[str, Any],
-                  optimization_level: int = 1) -> Dict[str, Any]:
+    def transpile(
+        self, circuit: dict[str, Any], optimization_level: int = 1
+    ) -> dict[str, Any]:
         """
         Transpile circuit to device-native gates.
         Default implementation returns circuit unchanged.
@@ -244,7 +251,7 @@ class DeviceInterface(ABC):
         """
         return circuit
 
-    def validate_circuit(self, circuit: Dict[str, Any]) -> List[str]:
+    def validate_circuit(self, circuit: dict[str, Any]) -> list[str]:
         """
         Validate circuit against device constraints.
         Returns list of error messages (empty = valid).
@@ -267,7 +274,9 @@ class DeviceInterface(ABC):
             qubits = gate.get("qubits", [])
             for q in qubits:
                 if q >= info.num_qubits:
-                    errors.append(f"Qubit index {q} out of range (max {info.num_qubits - 1})")
+                    errors.append(
+                        f"Qubit index {q} out of range (max {info.num_qubits - 1})"
+                    )
 
         return errors
 
@@ -283,7 +292,7 @@ class LocalSimulator(DeviceInterface):
     def __init__(self, name: str = "local_simulator", num_qubits: int = 20):
         self.name = name
         self.num_qubits = num_qubits
-        self._jobs: Dict[str, ExecutionResult] = {}
+        self._jobs: dict[str, ExecutionResult] = {}
 
     def get_device_info(self) -> DeviceInfo:
         return DeviceInfo(
@@ -292,17 +301,36 @@ class LocalSimulator(DeviceInterface):
             technology="simulator",
             connectivity="full",
             supported_gates=[
-                "h", "x", "y", "z", "cx", "cnot", "ccx", "toffoli",
-                "rx", "ry", "rz", "s", "sdg", "t", "tdg",
-                "swap", "cz", "id", "i", "measure", "barrier",
+                "h",
+                "x",
+                "y",
+                "z",
+                "cx",
+                "cnot",
+                "ccx",
+                "toffoli",
+                "rx",
+                "ry",
+                "rz",
+                "s",
+                "sdg",
+                "t",
+                "tdg",
+                "swap",
+                "cz",
+                "id",
+                "i",
+                "measure",
+                "barrier",
             ],
             max_shots=1000000,
             status="online",
             metadata={"type": "local_simulator", "version": "1.0"},
         )
 
-    def execute(self, circuit: Dict[str, Any], shots: int,
-                options: Optional[Dict[str, Any]] = None) -> ExecutionResult:
+    def execute(
+        self, circuit: dict[str, Any], shots: int, options: dict[str, Any] | None = None
+    ) -> ExecutionResult:
         """Execute circuit on local simulator."""
         start_time = time.time()
         job_id = f"sim_{hashlib.md5(str(time.time()).encode()).hexdigest()[:8]}"
@@ -313,8 +341,11 @@ class LocalSimulator(DeviceInterface):
             if errors:
                 elapsed = (time.time() - start_time) * 1000
                 result = ExecutionResult(
-                    job_id=job_id, counts={}, shots=shots,
-                    execution_time_ms=elapsed, success=False,
+                    job_id=job_id,
+                    counts={},
+                    shots=shots,
+                    execution_time_ms=elapsed,
+                    success=False,
                     error="; ".join(errors),
                 )
                 self._jobs[job_id] = result
@@ -330,8 +361,11 @@ class LocalSimulator(DeviceInterface):
             ).hexdigest()
 
             result = ExecutionResult(
-                job_id=job_id, counts=counts, shots=shots,
-                execution_time_ms=elapsed, success=True,
+                job_id=job_id,
+                counts=counts,
+                shots=shots,
+                execution_time_ms=elapsed,
+                success=True,
                 metadata={
                     "simulator": self.name,
                     "evidence_hash": evidence,
@@ -340,17 +374,21 @@ class LocalSimulator(DeviceInterface):
             self._jobs[job_id] = result
             return result
 
-        except Exception as e:
+        # Broad on purpose: any execution error becomes a failed ExecutionResult.
+        except Exception as e:  # noqa: BLE001
             elapsed = (time.time() - start_time) * 1000
             result = ExecutionResult(
-                job_id=job_id, counts={}, shots=shots,
-                execution_time_ms=elapsed, success=False,
+                job_id=job_id,
+                counts={},
+                shots=shots,
+                execution_time_ms=elapsed,
+                success=False,
                 error=str(e),
             )
             self._jobs[job_id] = result
             return result
 
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         return {
             "status": "online",
             "device": self.name,
@@ -359,11 +397,11 @@ class LocalSimulator(DeviceInterface):
             "jobs_completed": len(self._jobs),
         }
 
-    def get_job(self, job_id: str) -> Optional[ExecutionResult]:
+    def get_job(self, job_id: str) -> ExecutionResult | None:
         """Retrieve a completed job result."""
         return self._jobs.get(job_id)
 
-    def _statevector(self, circuit: Dict[str, Any]) -> "np.ndarray":
+    def _statevector(self, circuit: dict[str, Any]) -> "np.ndarray":
         """Build the final complex statevector by applying real gate
         unitaries to |0...0>.
 
@@ -395,14 +433,22 @@ class LocalSimulator(DeviceInterface):
                 if len(qubits) < 2:
                     raise ValueError(f"Gate '{name}' needs 2 qubits, got {qubits}")
                 state = _apply_controlled(
-                    state, _single_qubit_unitary("x", gate),
-                    qubits[0], qubits[1], num_qubits)
+                    state,
+                    _single_qubit_unitary("x", gate),
+                    qubits[0],
+                    qubits[1],
+                    num_qubits,
+                )
             elif name in ("cz",):
                 if len(qubits) < 2:
                     raise ValueError(f"Gate '{name}' needs 2 qubits, got {qubits}")
                 state = _apply_controlled(
-                    state, _single_qubit_unitary("z", gate),
-                    qubits[0], qubits[1], num_qubits)
+                    state,
+                    _single_qubit_unitary("z", gate),
+                    qubits[0],
+                    qubits[1],
+                    num_qubits,
+                )
             elif name in ("swap",):
                 if len(qubits) < 2:
                     raise ValueError(f"Gate '{name}' needs 2 qubits, got {qubits}")
@@ -421,15 +467,16 @@ class LocalSimulator(DeviceInterface):
 
         return state
 
-    def _apply_toffoli(self, state: "np.ndarray", qubits: List[int],
-                       num_qubits: int) -> "np.ndarray":
+    def _apply_toffoli(
+        self, state: "np.ndarray", qubits: list[int], num_qubits: int
+    ) -> "np.ndarray":
         """Apply CCX by operating on the subspace where both controls=1."""
         c1, c2, t = qubits[0], qubits[1], qubits[2]
         st = state.reshape([2] * num_qubits)
         ax_c1 = num_qubits - 1 - c1
         ax_c2 = num_qubits - 1 - c2
         ax_t = num_qubits - 1 - t
-        idx = [slice(None)] * num_qubits
+        idx: list[slice | int] = [slice(None)] * num_qubits
         idx[ax_c1] = 1
         idx[ax_c2] = 1
         sub = st[tuple(idx)]
@@ -440,7 +487,7 @@ class LocalSimulator(DeviceInterface):
         st[tuple(idx)] = sub
         return st.reshape(-1)
 
-    def _simulate(self, circuit: Dict[str, Any], shots: int) -> Dict[str, int]:
+    def _simulate(self, circuit: dict[str, Any], shots: int) -> dict[str, int]:
         """Real statevector simulation with seeded Born-rule sampling.
 
         Builds the exact final statevector, computes |amplitude|^2
@@ -463,14 +510,15 @@ class LocalSimulator(DeviceInterface):
         idx, freqs = np.unique(samples, return_counts=True)
 
         width = max(num_qubits, 1)
-        counts: Dict[str, int] = {}
+        counts: dict[str, int] = {}
         for state_idx, freq in zip(idx.tolist(), freqs.tolist()):
             bitstring = format(state_idx, f"0{width}b")
             counts[bitstring] = int(freq)
         return counts
 
-    def transpile(self, circuit: Dict[str, Any],
-                  optimization_level: int = 1) -> Dict[str, Any]:
+    def transpile(
+        self, circuit: dict[str, Any], optimization_level: int = 1
+    ) -> dict[str, Any]:
         """Real (minimal) transpile pass.
 
         Performs a genuine pass over the circuit: decomposes a small set of
@@ -483,7 +531,7 @@ class LocalSimulator(DeviceInterface):
         num_qubits = int(circuit.get("num_qubits", 0))
 
         # Composite-gate decomposition into the native basis.
-        decomposed: List[Dict[str, Any]] = []
+        decomposed: list[dict[str, Any]] = []
         for gate in gates_in:
             name = str(gate.get("gate", "")).lower()
             qubits = list(gate.get("qubits", []))
@@ -499,17 +547,19 @@ class LocalSimulator(DeviceInterface):
                 else:
                     decomposed.append({"gate": "swap", "qubits": qubits})
             elif name in ("tdg",):
-                decomposed.append({"gate": "rz", "qubits": qubits,
-                                   "params": [-math.pi / 4]})
+                decomposed.append(
+                    {"gate": "rz", "qubits": qubits, "params": [-math.pi / 4]}
+                )
             elif name in ("sdg",):
-                decomposed.append({"gate": "rz", "qubits": qubits,
-                                   "params": [-math.pi / 2]})
+                decomposed.append(
+                    {"gate": "rz", "qubits": qubits, "params": [-math.pi / 2]}
+                )
             else:
                 decomposed.append(dict(gate))
 
         # Real depth analysis: greedy layering by qubit occupancy.
         depth = 0
-        frontier: Dict[int, int] = {}
+        frontier: dict[int, int] = {}
         for gate in decomposed:
             qs = gate.get("qubits", []) or [0]
             layer = max((frontier.get(q, 0) for q in qs), default=0) + 1
@@ -530,8 +580,19 @@ class LocalSimulator(DeviceInterface):
                 "single_qubit_gates": single_q,
                 "two_qubit_gates": two_q,
                 "depth": depth,
-                "basis_gates": ["h", "x", "y", "z", "s", "t",
-                                "rx", "ry", "rz", "cx", "cz"],
+                "basis_gates": [
+                    "h",
+                    "x",
+                    "y",
+                    "z",
+                    "s",
+                    "t",
+                    "rx",
+                    "ry",
+                    "rz",
+                    "cx",
+                    "cz",
+                ],
             },
         }
         # Preserve any extra top-level keys from the input circuit.

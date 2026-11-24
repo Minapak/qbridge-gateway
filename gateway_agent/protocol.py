@@ -20,11 +20,11 @@ Message Envelope:
     }
 """
 
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Dict, Optional
-import uuid
+from typing import Any
 
 
 class MessageType(Enum):
@@ -76,14 +76,15 @@ class GatewayMessage:
     All communication between SwiftQuantum services and gateway agents
     uses this standardized envelope format.
     """
+
     type: MessageType
-    payload: Dict[str, Any] = field(default_factory=dict)
+    payload: dict[str, Any] = field(default_factory=dict)
     version: str = "1.0"
     timestamp: str = ""
     source: str = ""
     target: str = ""
     correlation_id: str = ""
-    error: Optional[str] = None
+    error: str | None = None
 
     def __post_init__(self):
         if not self.timestamp:
@@ -91,7 +92,7 @@ class GatewayMessage:
         if not self.correlation_id:
             self.correlation_id = str(uuid.uuid4())
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize to dictionary."""
         result = {
             "type": self.type.value,
@@ -107,7 +108,7 @@ class GatewayMessage:
         return result
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "GatewayMessage":
+    def from_dict(cls, data: dict[str, Any]) -> "GatewayMessage":
         """Deserialize from dictionary."""
         msg_type = data.get("type", "error")
 
@@ -129,8 +130,9 @@ class GatewayMessage:
         )
 
     @classmethod
-    def create_error(cls, error_message: str, source: str = "",
-                     correlation_id: str = "") -> "GatewayMessage":
+    def create_error(
+        cls, error_message: str, source: str = "", correlation_id: str = ""
+    ) -> "GatewayMessage":
         """Create an error message."""
         return cls(
             type=MessageType.ERROR,
@@ -141,8 +143,9 @@ class GatewayMessage:
         )
 
     @classmethod
-    def create_health_response(cls, status: str, server_name: str,
-                                details: Optional[Dict[str, Any]] = None) -> "GatewayMessage":
+    def create_health_response(
+        cls, status: str, server_name: str, details: dict[str, Any] | None = None
+    ) -> "GatewayMessage":
         """Create a health check response."""
         return cls(
             type=MessageType.HEALTH_RESPONSE,

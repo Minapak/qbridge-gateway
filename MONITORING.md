@@ -155,7 +155,7 @@ ecosystem node #2). See `MONITORING.md` for signals and
 | Region / Account | `ap-northeast-2` / `470485006174` |
 | Cluster | `swiftquantum-production-cluster` |
 | Service | `qbridge-gateway-service` |
-| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1 not deployed |
+| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1–1.6.4 not deployed |
 | ECR repo | `swiftquantum/qbridge-gateway` |
 | Host | `qbridge-api.swiftquantum.tech` |
 | ALB / TG | `sq-unified-alb` (shared SPOF) / `uni-qbridge-gw-tg` :8090 |
@@ -181,9 +181,9 @@ for the Q-Bridge backend's BB/QEC work (bridge-service reaches it via
 
 ## Versioning note (read before reasoning about "current version")
 
-Current code version is **1.6.1** (2026-09-23, not deployed; service desiredCount 0, task def `:6` = 1.6.0) and is consistent across `pyproject.toml`,
+Current code version is **1.6.4** (2026-11-24, not deployed; the stopped service's task def `:6` runs 1.6.0) and is consistent across `pyproject.toml`,
 `gateway_agent/__init__.py`, the FastAPI app `version=`, and the REST
-`/gateway/health` payload (`"version": "1.6.1"`). A few stale strings remain:
+`/gateway/health` payload (`"version": "1.6.4"`). A few stale strings remain:
 - The CLI start banner (`gateway_agent/cli.py`) still prints
   `Q-Bridge Gateway Agent v1.3.0` — cosmetic only.
 - `qbridge_gateway.egg-info` and the staged `dist/` wheels still say **1.3.0**
@@ -191,7 +191,7 @@ Current code version is **1.6.1** (2026-09-23, not deployed; service desiredCoun
 - The `/gateway/message` `HEALTH_CHECK` reply helper
   (`protocol.py::create_health_response`) returns a hardcoded `"version":
   "1.0.0"` — this is only on the protocol-message path, not the REST
-  `/gateway/health` endpoint (which returns `1.6.0`).
+  `/gateway/health` endpoint (which returns the package version, `1.6.4` in code).
 
 `CHANGELOG.md` / `DEPLOYMENT_LOG.md` record the **v1.6.0 deploy (2026-07-12,
 ECS `qbridge-gateway:6`, commit `86892c8`)** as the latest release running in
@@ -260,18 +260,23 @@ execute/QEC output.
 
 - **`GATEWAY_API_KEY`** — Bearer-token auth (constant-time
   `hmac.compare_digest`). An empty key is permitted only when
-  `ENVIRONMENT`/`APP_ENV` is `development` (auth disabled). On a
-  `production`/`staging` host an empty key **fails closed** — delegated
+  `ENVIRONMENT`/`APP_ENV` is explicitly `development`/`dev`/`local`/`test`
+  (v1.6.1; auth disabled). Any other value, including unset, **fails closed** — delegated
   endpoints return `503 auth_not_configured` while health stays public
   (v1.6.0). **Set `GATEWAY_API_KEY` AND `ENVIRONMENT=production` in prod.**
   Provided via the task def env (or config `server.api_key`).
   > Live status (per `DEPLOYMENT_LOG.md`): task def `:6` sets neither
   > `ENVIRONMENT` nor `GATEWAY_API_KEY`, so the code judges it `development`
-  > and the fail-closed path is **dormant** (currently dev-open). Activating it
+  > and the fail-closed path is **dormant** for that v1.6.0 image (dev-open; the
+  > service is at desiredCount 0). Code ≥ v1.6.1 fails closed when unset. Activating it
   > requires setting both on the `qbridge-gateway` task def (and the same
   > `GATEWAY_API_KEY` on `swiftquantum-bridge-service`, which sends it as Bearer).
-- **Rate limiting** — sliding-window, default 60 req/min per client IP.
-  Tune via config `server.rate_limit.{max_requests,window_seconds}`.
+- **Rate limiting** — sliding-window, default 60 req/min per client.
+  Client key (v1.6.4): the last `X-Forwarded-For` entry (the hop the ALB
+  appends) when the direct peer is a private/loopback address, otherwise the
+  peer address (images ≤ v1.6.3 key on the peer only, so behind the ALB every
+  caller shares one bucket). Idle clients are evicted once more than 10,000 are
+  tracked. Tune via config `server.rate_limit.{max_requests,window_seconds}`.
 - **CORS** — restricted to `swiftquantum.tech` domains + localhost;
   methods GET/POST/OPTIONS only.
 - **Public paths (no auth)** — `/gateway/health`, `/health`, `/docs`,
@@ -303,7 +308,9 @@ aws ecs update-service --cluster swiftquantum-production-cluster \
 ```
 
 Note the rate limiter is **in-memory per task** — with >1 task, the
-effective per-client limit is multiplied and is not shared across tasks.
+effective per-client limit is multiplied and is not shared across tasks. Job
+results are also in memory per task (latest 1,000 kept, since v1.6.4), so a
+`GET /gateway/job/{id}` can miss on another task or after a restart.
 Memory is 512 MB; watch `MemoryUtilization` before adding load — the real
 statevector engine allocates up to ~16 MB per 20-qubit circuit, and QEC
 Monte-Carlo is CPU-bound in `shots × num_cycles`.

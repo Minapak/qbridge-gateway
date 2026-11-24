@@ -1,8 +1,21 @@
 # CLAUDE.md — qbridge-gateway
 
-Q-Bridge 경량 게이트웨이 (FastAPI, ECS).
+Q-Bridge 경량 게이트웨이 (FastAPI). ECS 서비스 `qbridge-gateway-service`는 존재하지만 desiredCount 0(정지) — TD `qbridge-gateway:6` = v1.6.0, 코드 v1.6.1–1.6.4는 미배포.
 
-## Coding Rules (ECC 발췌 — Python/FastAPI)
+## 이 저장소의 실제 구조 (아래 공통 규칙보다 우선하는 사실)
+- **DB 없음, 사용자 계정 없음, JWT 검증 없음.** 인증은 공유 키 하나(`GATEWAY_API_KEY`)를 `Authorization: Bearer`로 받아
+  `GatewayAuthRateLimitMiddleware`가 `hmac.compare_digest`로 비교한다. 빈 키는 `ENVIRONMENT`/`APP_ENV`가
+  `development`/`dev`/`local`/`test`일 때만 허용, 그 외(미설정 포함)는 503 `auth_not_configured` (health 공개).
+- `Depends` 의존성·SQLAlchemy 세션·`SessionLocal()`은 쓰지 않는다. 앱은 `GatewayServer`(`gateway_agent/server.py`)가 만든다.
+- 사용자 JWT는 검증하지 않고, Q-Logos 프록시가 `X-Upstream-Authorization` 값을 upstream `Authorization`으로 전달만 한다(v1.6.2).
+- 레이트 리밋: 인메모리 슬라이딩 윈도우. 클라이언트 키 = peer가 사설/루프백 주소일 때 `X-Forwarded-For` 마지막 hop, 아니면 peer(v1.6.4).
+- 버전 단일 출처: `pyproject.toml` = `gateway_agent/__init__.py` = `/health` = CHANGELOG 첫 항목(CI 버전 계약 + `tests/test_version_contract.py`).
+- 테스트: `pip install -e ".[dev]" && pytest tests/ -v --tb=short` (258 passed, 2026-11-24). CI lint: `ruff check gateway_agent/`, `black --check gateway_agent/ tests/`, `mypy gateway_agent/ --ignore-missing-imports`.
+- 배포: 이 서비스는 `docker buildx --platform linux/arm64` → ECR `swiftquantum/qbridge-gateway` → 새 TD 리비전 → `aws ecs update-service` (`OPS.md`). GitHub Actions는 CI 전용(배포 경로 아님).
+
+아래 "공통 규칙"은 생태계 공통 발췌다. DB/JWT/`Depends` 항목은 이 저장소에 해당 코드가 없으므로, 그런 기능을 새로 넣을 때만 적용한다.
+
+## 공통 규칙 (ECC 발췌 — Python/FastAPI)
 
 관련 스킬(자동 로드): `fastapi-patterns`, `python-patterns`, `python-testing`, `postgres-patterns`, `redis-patterns`, `database-migrations`, `security-review`
 

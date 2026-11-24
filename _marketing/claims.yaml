@@ -70,7 +70,7 @@ claims:
       - {kind: test, ref: "tests/test_server.py::test_health_check_fields"}
       - {kind: test, ref: "tests/test_version_contract.py"}
   - id: production-service-dormant
-    claim: "The ECS service qbridge-gateway runs at desired=0 (task def :6 = v1.6.0, no GATEWAY_API_KEY, no ENVIRONMENT); v1.6.1–1.6.3 are code only. Nothing in production currently executes on this gateway."
+    claim: "The ECS service qbridge-gateway runs at desired=0 (task def :6 = v1.6.0, no GATEWAY_API_KEY, no ENVIRONMENT); v1.6.1–1.6.4 are code only. Nothing in production currently executes on this gateway."
     certainty: high
     assurance: reviewed
     note: "Operational fact outside the repo; re-check ECS before changing. Owner decision pending: scale up with GATEWAY_API_KEY + ENVIRONMENT=production, or remove gateway delegation from bridge-service."

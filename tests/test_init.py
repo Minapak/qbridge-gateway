@@ -12,42 +12,52 @@ class TestModuleExports:
 
     def test_version(self):
         import gateway_agent
-        assert gateway_agent.__version__ == "1.6.3"
+
+        assert gateway_agent.__version__ == "1.6.4"
 
     def test_author(self):
         import gateway_agent
+
         assert gateway_agent.__author__ == "EUNMIN Park"
 
     def test_email(self):
         import gateway_agent
+
         assert gateway_agent.__email__ == "admin@swiftquantumnative.com"
 
     def test_license(self):
         import gateway_agent
+
         assert gateway_agent.__license__ == "MIT"
 
     def test_exports_gateway_message(self):
         from gateway_agent import GatewayMessage
+
         assert GatewayMessage is not None
 
     def test_exports_message_type(self):
         from gateway_agent import MessageType
+
         assert MessageType is not None
 
     def test_exports_device_interface(self):
         from gateway_agent import DeviceInterface
+
         assert DeviceInterface is not None
 
     def test_exports_local_simulator(self):
         from gateway_agent import LocalSimulator
+
         assert LocalSimulator is not None
 
     def test_exports_gateway_server(self):
         from gateway_agent import GatewayServer
+
         assert GatewayServer is not None
 
     def test_all_list_contents(self):
         import gateway_agent
+
         expected = [
             "__version__",
             "GatewayMessage",
@@ -61,6 +71,7 @@ class TestModuleExports:
 
     def test_all_list_length(self):
         import gateway_agent
+
         assert len(gateway_agent.__all__) == 6
 
     def test_classes_are_importable_and_usable(self):

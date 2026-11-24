@@ -7,15 +7,24 @@ Self-hosted quantum hardware gateway for researchers. The Gateway Agent is a sta
 The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum platform. Researchers run this agent alongside their quantum hardware, and the agent handles circuit execution, transpilation, job management, and health monitoring through a uniform API surface.
 
 **Key Features:**
-- 13 REST API endpoints conforming to the SwiftQuantum Gateway Protocol (including QEC delegation and a Q-Logos backend proxy)
+- 13 REST API endpoints conforming to the SwiftQuantum Gateway Protocol (including QEC delegation and a Q-Logos backend proxy; the proxy needs `httpx`, a runtime dependency since v1.6.4 — images built from v1.6.3 or older answer 503 on `/gateway/qlogos/*`)
 - Pluggable `DeviceInterface` for connecting any quantum hardware
 - Built-in `LocalSimulator` for testing and development
 - JSON/YAML configuration with `${ENV_VAR}` placeholder resolution
 - CLI tool for server management, status checking, and cloud registration
-- Docker support for containerized deployment (production runs on AWS ECS Fargate)
-- Bearer-token auth + sliding-window rate limiting + restricted CORS
+- Docker support for containerized deployment (an AWS ECS Fargate service exists but is stopped at desiredCount 0; its task def `qbridge-gateway:6` carries v1.6.0, and v1.6.1–1.6.4 are code only)
+- Bearer-token auth (one shared `GATEWAY_API_KEY`; no user accounts, no database) + sliding-window rate limiting + restricted CORS
 
 ---
+
+## Recent Session Changes (v1.6.4, 2026-11-24 — httpx runtime dep, rate limit behind the ALB, CI lint, code only)
+
+> **v1.6.4 (2026-11-24, code only — service still desired=0).** `httpx` is now a runtime dependency, so the
+> Q-Logos proxy works in an image built with `pip install .` (before: 503 "httpx not installed"). The rate
+> limiter keys clients by the last `X-Forwarded-For` hop (the one the ALB appends) when the peer is a
+> private/loopback address, and by the peer address otherwise; it forgets idle clients past 10,000 tracked, and
+> stored job results are capped at the latest 1,000. ruff / black / mypy findings fixed so CI's Code Quality
+> job passes (no API change). **258 tests passing** (Python 3.11 and 3.12).
 
 ## Recent Session Changes (v1.6.3, 2026-09-25 — claim registry + CI version contract, code only)
 
@@ -68,7 +77,7 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 - **AWS ECS Fargate service (region ap-northeast-2) behind shared `sq-unified-alb` — currently stopped (desiredCount 0, 2026-09-23).**
 - **`/health` alias** present (second decorator on `health_check`) so `qbridge-api` passes the 9/9 sq-unified-alb health matrix.
 - **Q-Logos backend proxy** (`ANY /gateway/qlogos/{path:path}`) pass-through. v1.6.2: `Authorization` = gateway key (never forwarded); user JWT in `X-Upstream-Authorization` → upstream `Authorization`.
-- **GatewayAuthRateLimitMiddleware**: Bearer token auth + sliding-window rate limiter (60 req/min default)
+- **GatewayAuthRateLimitMiddleware**: Bearer token auth + sliding-window rate limiter (60 req/min default; client keyed by the last `X-Forwarded-For` hop behind a private-address proxy since v1.6.4)
 - **CORS restricted**: `["*"]` → swiftquantum.tech domains (+ localhost) only
 - **allow_methods**: GET/POST/OPTIONS only
 - **GATEWAY_API_KEY**: Env var + config file support; disabled (dev mode) when key empty
@@ -169,7 +178,7 @@ The Gateway Agent exposes 13 REST API endpoints under the `/gateway/` prefix:
 | `/gateway/execute` | POST | Execute a quantum circuit on the device |
 | `/gateway/transpile` | POST | Transpile a circuit for device-native gates |
 | `/gateway/job/{job_id}` | GET | Get job status and results by job ID |
-| `/gateway/job/{job_id}/cancel` | POST | Cancel a running job |
+| `/gateway/job/{job_id}/cancel` | POST | Returns `cancelled: true` for a known job id (404 otherwise). Execution is synchronous, so the job has already finished and nothing is actually stopped |
 | `/gateway/providers` | GET | List provider information (type, technology, backends) |
 | `/gateway/message` | POST | Handle generic gateway protocol messages |
 | `/gateway/qec/simulate` | POST | Real seeded repetition-code Monte-Carlo (MWPM/Union-Find/Lookup decoders) |
@@ -315,6 +324,7 @@ qbridge-gateway register --url API_URL [--token TOKEN] [--config PATH]
 | pydantic | >=2.0.0 | Request/response validation |
 | pyyaml | >=6.0 | YAML configuration parsing |
 | numpy | >=1.24.0 | Statevector simulator + QEC Monte-Carlo (real compute) |
+| httpx | >=0.25 | Q-Logos proxy upstream client (runtime dependency since v1.6.4) |
 
 **Python:** >=3.10
 
@@ -322,7 +332,7 @@ qbridge-gateway register --url API_URL [--token TOKEN] [--config PATH]
 
 ## Production Deployment (AWS ECS Fargate)
 
-The gateway has an **AWS ECS Fargate** service, currently **stopped (desiredCount 0)**; its task def `qbridge-gateway:6` carries the v1.6.0 build deployed 2026-07-12. v1.6.1 (2026-09-23) is committed but not deployed.
+The gateway has an **AWS ECS Fargate** service, currently **stopped (desiredCount 0)**; its task def `qbridge-gateway:6` carries the v1.6.0 build deployed 2026-07-12. v1.6.1–1.6.4 (2026-09-23 → 2026-11-24) are committed but not deployed. Deploy path: local `docker buildx` (linux/arm64) → ECR → new task def revision → `aws ecs update-service` (see `OPS.md`); GitHub Actions is not the deploy path (CI only, and Actions is currently billing-blocked).
 
 - **Region / account**: ap-northeast-2 / 470485006174
 - **Cluster**: `swiftquantum-production-cluster`

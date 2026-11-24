@@ -21,34 +21,36 @@ Usage:
 
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import os
 import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, ClassVar
 
 try:
     import yaml
+
     YAML_AVAILABLE = True
 except ImportError:
     YAML_AVAILABLE = False
 
 try:
-    from fastapi import Depends, FastAPI, HTTPException, Request
+    from fastapi import FastAPI, HTTPException, Request
     from fastapi.middleware.cors import CORSMiddleware
-    from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
     from pydantic import BaseModel
     from starlette.middleware.base import BaseHTTPMiddleware
     from starlette.responses import JSONResponse
+
     FASTAPI_AVAILABLE = True
 except ImportError:
     FASTAPI_AVAILABLE = False
 
 import numpy as np
 
-from .device_interface import DeviceInterface, LocalSimulator, DeviceInfo
+from .device_interface import DeviceInterface, LocalSimulator
 from .protocol import GatewayMessage, MessageType
 
 logger = logging.getLogger(__name__)
@@ -61,9 +63,15 @@ def _qec_seed(*parts: Any) -> int:
     return int.from_bytes(digest[:8], "big", signed=False)
 
 
-def _qec_monte_carlo(code_type: str, decoder_type: str, d: int, p: float,
-                     shots: int, num_cycles: int,
-                     noise_model: str) -> Dict[str, Any]:
+def _qec_monte_carlo(
+    code_type: str,
+    decoder_type: str,
+    d: int,
+    p: float,
+    shots: int,
+    num_cycles: int,
+    noise_model: str,
+) -> dict[str, Any]:
     """Real seeded Monte-Carlo for a distance-d repetition code.
 
     The repetition code protects against X errors using d data qubits and
@@ -81,8 +89,7 @@ def _qec_monte_carlo(code_type: str, decoder_type: str, d: int, p: float,
     parity (the repetition-code logical-X failure condition). The RNG is
     seeded deterministically so the same inputs reproduce the same counts.
     """
-    if d < 1:
-        d = 1
+    d = max(d, 1)
     shots = max(shots, 0)
     num_cycles = max(num_cycles, 1)
 
@@ -99,7 +106,7 @@ def _qec_monte_carlo(code_type: str, decoder_type: str, d: int, p: float,
     )
 
     failure_count = 0
-    syndrome_history: List[Dict[str, Any]] = []
+    syndrome_history: list[dict[str, Any]] = []
 
     for _ in range(shots):
         # Accumulate X errors on each data qubit across rounds (mod 2).
@@ -149,13 +156,17 @@ def _qec_monte_carlo(code_type: str, decoder_type: str, d: int, p: float,
         grid = mask.tolist()
         detected = [
             f"Stabilizer ({r},{c}) triggered in cycle {cycle}"
-            for r in range(d) for c in range(d) if mask[r][c] == 1
+            for r in range(d)
+            for c in range(d)
+            if mask[r][c] == 1
         ]
-        syndrome_history.append({
-            "cycle": cycle,
-            "syndrome_values": grid,
-            "detected_errors": detected,
-        })
+        syndrome_history.append(
+            {
+                "cycle": cycle,
+                "syndrome_values": grid,
+                "detected_errors": detected,
+            }
+        )
 
     success_count = shots - failure_count
     measured_rate = failure_count / shots if shots > 0 else 0.0
@@ -173,8 +184,10 @@ def _safe_json(resp) -> Any:
     JSON even when upstream emits non-JSON error pages."""
     try:
         return resp.json()
-    except Exception:
+    # Broad on purpose: any decode failure must fall back to the raw-text envelope.
+    except Exception:  # noqa: BLE001
         return {"detail": (resp.text or "")[:512]}
+
 
 # Gateway API key for authentication.
 # Set via GATEWAY_API_KEY env var or config file.
@@ -196,9 +209,11 @@ def _environment() -> str:
     """Deployment environment. Platform convention (swiftquantum_common
     config_base): ENVIRONMENT ∈ {development, staging, production, test};
     APP_ENV accepted as a fallback alias. Returns "" when unset."""
-    return (os.environ.get("ENVIRONMENT")
-            or os.environ.get("APP_ENV")
-            or "").strip().lower()
+    return (
+        (os.environ.get("ENVIRONMENT") or os.environ.get("APP_ENV") or "")
+        .strip()
+        .lower()
+    )
 
 
 def _is_dev_environment() -> bool:
@@ -219,6 +234,7 @@ def _auth_fail_closed() -> bool:
 
 # ─── Token Verification ───
 
+
 def _verify_gateway_token(token: str) -> bool:
     """Verify a gateway API key using constant-time comparison."""
     if not _GATEWAY_API_KEY:
@@ -236,14 +252,14 @@ UPSTREAM_AUTH_HEADER = "x-upstream-authorization"
 _QLOGOS_RELAY_HEADERS = ("content-type", "accept-language")
 
 
-def _qlogos_upstream_headers(headers) -> Dict[str, str]:
+def _qlogos_upstream_headers(headers) -> dict[str, str]:
     """Build the header set sent to Q-Logos from an inbound request.
 
     The inbound ``Authorization`` (gateway API key) is dropped; the value of
     ``X-Upstream-Authorization`` becomes the upstream ``Authorization``.
     Anything else (including ``X-PQC-*``) is not forwarded.
     """
-    out: Dict[str, str] = {}
+    out: dict[str, str] = {}
     for key in _QLOGOS_RELAY_HEADERS:
         if key in headers:
             out[key] = headers[key]
@@ -255,13 +271,14 @@ def _qlogos_upstream_headers(headers) -> Dict[str, str]:
 
 # ─── In-Memory Sliding Window Rate Limiter ───
 
+
 class _SlidingWindowRateLimiter:
     """Per-client sliding-window rate limiter (in-memory)."""
 
     def __init__(self, max_requests: int = 60, window_seconds: int = 60):
         self.max_requests = max_requests
         self.window_seconds = window_seconds
-        self._requests: Dict[str, List[float]] = defaultdict(list)
+        self._requests: dict[str, list[float]] = defaultdict(list)
 
     def is_allowed(self, client_id: str) -> tuple[bool, int, int]:
         """Returns (allowed, remaining, retry_after_seconds)."""
@@ -279,12 +296,50 @@ class _SlidingWindowRateLimiter:
             return False, 0, max(retry_after, 1)
 
         self._requests[client_id].append(now)
+        self._sweep(window_start)
         return True, self.max_requests - current_count - 1, 0
+
+    # Clients whose last request left the window are dropped once the table
+    # grows past this size, so the dict does not grow without bound.
+    MAX_TRACKED_CLIENTS = 10_000
+
+    def _sweep(self, window_start: float) -> None:
+        if len(self._requests) <= self.MAX_TRACKED_CLIENTS:
+            return
+        for cid in [
+            c for c, ts in self._requests.items() if not ts or ts[-1] <= window_start
+        ]:
+            del self._requests[cid]
+
+
+def _rate_limit_client_id(peer: str | None, forwarded_for: str | None) -> str:
+    """Key for the rate limiter.
+
+    Behind the ALB every connection comes from a private VPC address, so the
+    peer alone would put all callers in one bucket. The ALB appends the real
+    client address as the LAST ``X-Forwarded-For`` entry; earlier entries are
+    client-supplied and ignored. The header is trusted only when the peer is a
+    private/loopback address (i.e. a proxy in our network), never from a public
+    peer that could set it to rotate buckets.
+    """
+    if not peer:
+        return "unknown"
+    if forwarded_for:
+        try:
+            trusted_proxy = ipaddress.ip_address(peer).is_private
+        except ValueError:
+            trusted_proxy = False
+        if trusted_proxy:
+            last = forwarded_for.split(",")[-1].strip()
+            if last:
+                return last
+    return peer
 
 
 # ─── Gateway Auth + Rate Limit Middleware ───
 
 if FASTAPI_AVAILABLE:
+
     class GatewayAuthRateLimitMiddleware(BaseHTTPMiddleware):
         """Combined authentication and rate limiting middleware for the gateway."""
 
@@ -292,7 +347,12 @@ if FASTAPI_AVAILABLE:
         # parity alias (v1.5.1) — it must stay public alongside
         # "/gateway/health" so the 9/9 health matrix and host probes keep
         # working once auth is enforced.
-        PUBLIC_PATHS = {"/gateway/health", "/health", "/docs", "/openapi.json"}
+        PUBLIC_PATHS: ClassVar[set[str]] = {
+            "/gateway/health",
+            "/health",
+            "/docs",
+            "/openapi.json",
+        }
 
         def __init__(self, app, rate_limiter: _SlidingWindowRateLimiter):
             super().__init__(app)
@@ -313,10 +373,12 @@ if FASTAPI_AVAILABLE:
             if _auth_fail_closed():
                 return JSONResponse(
                     status_code=503,
-                    content={"error": "auth_not_configured",
-                             "message": "Gateway API key is not configured on a "
-                                        "production host; delegated endpoints are "
-                                        "disabled (fail-closed). Set GATEWAY_API_KEY."},
+                    content={
+                        "error": "auth_not_configured",
+                        "message": "Gateway API key is not configured on a "
+                        "production host; delegated endpoints are "
+                        "disabled (fail-closed). Set GATEWAY_API_KEY.",
+                    },
                 )
 
             # ── Authentication ──
@@ -325,27 +387,36 @@ if FASTAPI_AVAILABLE:
                 if not auth_header.startswith("Bearer "):
                     return JSONResponse(
                         status_code=401,
-                        content={"error": "authentication_required",
-                                 "message": "Bearer token required. Set Authorization header."},
+                        content={
+                            "error": "authentication_required",
+                            "message": "Bearer token required. Set Authorization header.",
+                        },
                     )
                 token = auth_header[7:]  # Strip "Bearer "
                 if not _verify_gateway_token(token):
                     return JSONResponse(
                         status_code=403,
-                        content={"error": "invalid_token",
-                                 "message": "Invalid gateway API key."},
+                        content={
+                            "error": "invalid_token",
+                            "message": "Invalid gateway API key.",
+                        },
                     )
 
             # ── Rate Limiting ──
-            client_ip = request.client.host if request.client else "unknown"
+            client_ip = _rate_limit_client_id(
+                request.client.host if request.client else None,
+                request.headers.get("x-forwarded-for"),
+            )
             allowed, remaining, retry_after = self.rate_limiter.is_allowed(client_ip)
 
             if not allowed:
                 return JSONResponse(
                     status_code=429,
-                    content={"error": "rate_limited",
-                             "message": f"Too many requests. Retry after {retry_after}s.",
-                             "retry_after": retry_after},
+                    content={
+                        "error": "rate_limited",
+                        "message": f"Too many requests. Retry after {retry_after}s.",
+                        "retry_after": retry_after,
+                    },
                     headers={
                         "Retry-After": str(retry_after),
                         "X-RateLimit-Limit": str(self.rate_limiter.max_requests),
@@ -362,20 +433,21 @@ if FASTAPI_AVAILABLE:
 # ─── Request/Response Models ───
 
 if FASTAPI_AVAILABLE:
+
     class ExecuteRequest(BaseModel):
-        circuit: Dict[str, Any]
+        circuit: dict[str, Any]
         shots: int = 1024
         backend: str = ""
-        options: Dict[str, Any] = {}
+        options: dict[str, Any] = {}
 
     class TranspileRequest(BaseModel):
-        circuit: Dict[str, Any]
+        circuit: dict[str, Any]
         backend: str = ""
         optimization_level: int = 1
 
     class GatewayMessageRequest(BaseModel):
         type: str
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         version: str = "1.0"
         source: str = ""
         target: str = ""
@@ -390,14 +462,18 @@ class GatewayServer:
     to the SwiftQuantum Gateway Protocol.
     """
 
-    def __init__(self, config_path: Optional[str] = None,
-                 device: Optional[DeviceInterface] = None):
-        self.config: Dict[str, Any] = {}
+    def __init__(
+        self, config_path: str | None = None, device: DeviceInterface | None = None
+    ):
+        self.config: dict[str, Any] = {}
         self.device: DeviceInterface = device or LocalSimulator()
         self.server_name: str = "gateway_agent"
         self.server_id: str = ""
         self.start_time: float = time.time()
-        self._jobs: Dict[str, Dict[str, Any]] = {}
+        self._jobs: dict[str, dict[str, Any]] = {}
+        # Results are kept in memory for /gateway/status|result lookups; keep
+        # only the most recent ones so a long-running agent does not grow forever.
+        self.max_stored_jobs: int = 1000
 
         # Load config
         if config_path:
@@ -416,11 +492,14 @@ class GatewayServer:
         self.server_id = self.config.get("server", {}).get("id", "gw_001")
 
         # Create FastAPI app
+        self.app: FastAPI | None
         if FASTAPI_AVAILABLE:
             self.app = self._create_app()
         else:
             self.app = None
-            logger.warning("FastAPI not installed. Install with: pip install fastapi uvicorn")
+            logger.warning(
+                "FastAPI not installed. Install with: pip install fastapi uvicorn"
+            )
 
     def _load_config(self, config_path: str) -> None:
         """Load configuration from YAML or JSON file."""
@@ -435,7 +514,9 @@ class GatewayServer:
                 if YAML_AVAILABLE:
                     self.config = yaml.safe_load(content) or {}
                 else:
-                    logger.warning("PyYAML not installed. Install with: pip install pyyaml")
+                    logger.warning(
+                        "PyYAML not installed. Install with: pip install pyyaml"
+                    )
             elif path.suffix == ".json":
                 self.config = json.loads(content)
             else:
@@ -451,23 +532,35 @@ class GatewayServer:
             self._resolve_env_vars(self.config)
             logger.info(f"Loaded config from {config_path}")
 
-        except Exception as e:
+        # Broad on purpose: a bad config file is logged and the server starts with defaults.
+        except Exception as e:  # noqa: BLE001
             logger.error(f"Failed to load config: {e}")
 
-    def _resolve_env_vars(self, config: Dict[str, Any]) -> None:
+    def _resolve_env_vars(self, config: dict[str, Any]) -> None:
         """Resolve ${ENV_VAR} placeholders."""
         for key, value in config.items():
-            if isinstance(value, str) and value.startswith("${") and value.endswith("}"):
+            if (
+                isinstance(value, str)
+                and value.startswith("${")
+                and value.endswith("}")
+            ):
                 env_var = value[2:-1]
                 config[key] = os.environ.get(env_var, value)
             elif isinstance(value, dict):
                 self._resolve_env_vars(value)
 
+    def _store_job(self, job_id: str, record: dict[str, Any]) -> None:
+        """Store a finished job, evicting the oldest beyond ``max_stored_jobs``."""
+        self._jobs.pop(job_id, None)
+        self._jobs[job_id] = record
+        while len(self._jobs) > self.max_stored_jobs:
+            del self._jobs[next(iter(self._jobs))]
+
     def _create_app(self) -> "FastAPI":
         """Create FastAPI application with all gateway endpoints."""
         app = FastAPI(
             title="Q-Bridge Gateway Agent",
-            version="1.6.3",
+            version="1.6.4",
             description="Researcher-hosted quantum hardware gateway",
         )
 
@@ -487,7 +580,13 @@ class GatewayServer:
             allow_origins=cors_origins,
             allow_credentials=True,
             allow_methods=["GET", "POST", "OPTIONS"],
-            allow_headers=["Authorization", "X-Upstream-Authorization", "Content-Type", "Accept", "X-Request-ID"],
+            allow_headers=[
+                "Authorization",
+                "X-Upstream-Authorization",
+                "Content-Type",
+                "Accept",
+                "X-Request-ID",
+            ],
         )
 
         # Auth + Rate Limiting
@@ -512,7 +611,10 @@ class GatewayServer:
                 _environment() or "<unset ENVIRONMENT>",
             )
         else:
-            logger.warning("Gateway authentication DISABLED (ENVIRONMENT=%s) — set GATEWAY_API_KEY env var for production", _environment())
+            logger.warning(
+                "Gateway authentication DISABLED (ENVIRONMENT=%s) — set GATEWAY_API_KEY env var for production",
+                _environment(),
+            )
 
         # ─── Endpoints ───
 
@@ -531,7 +633,7 @@ class GatewayServer:
                 "status": "healthy",
                 "server_name": self.server_name,
                 "server_id": self.server_id,
-                "version": "1.6.3",
+                "version": "1.6.4",
                 "protocol_version": "1.0",
                 "uptime_seconds": round(uptime, 2),
                 "device": device_status,
@@ -565,10 +667,13 @@ class GatewayServer:
                 # Validate
                 errors = self.device.validate_circuit(request.circuit)
                 if errors:
-                    raise HTTPException(status_code=400, detail={
-                        "errors": errors,
-                        "message": "Circuit validation failed",
-                    })
+                    raise HTTPException(
+                        status_code=400,
+                        detail={
+                            "errors": errors,
+                            "message": "Circuit validation failed",
+                        },
+                    )
 
                 # Execute
                 result = self.device.execute(
@@ -578,7 +683,7 @@ class GatewayServer:
                 )
 
                 # Store job
-                self._jobs[result.job_id] = result.to_dict()
+                self._store_job(result.job_id, result.to_dict())
 
                 return {
                     "job_id": result.job_id,
@@ -596,7 +701,7 @@ class GatewayServer:
                 raise
             except Exception as e:
                 logger.error(f"Execution failed: {e}")
-                raise HTTPException(status_code=500, detail=str(e))
+                raise HTTPException(status_code=500, detail=str(e)) from e
 
         @app.post("/gateway/transpile")
         async def transpile_circuit(request: TranspileRequest):
@@ -613,7 +718,7 @@ class GatewayServer:
                 }
             except Exception as e:
                 logger.error(f"Transpilation failed: {e}")
-                raise HTTPException(status_code=500, detail=str(e))
+                raise HTTPException(status_code=500, detail=str(e)) from e
 
         @app.get("/gateway/job/{job_id}")
         async def get_job_status(job_id: str):
@@ -663,7 +768,7 @@ class GatewayServer:
         # ─── QEC Delegation Endpoints (v8.1.0) ───
 
         @app.post("/gateway/qec/simulate")
-        async def qec_simulate(request: Dict[str, Any]):
+        async def qec_simulate(request: dict[str, Any]):
             """
             QEC simulation delegated from SwiftQuantumBackend.
 
@@ -678,6 +783,7 @@ class GatewayServer:
             The logical error rate is measured empirically over the shots.
             """
             import time as _time
+
             _t0 = _time.time()
             try:
                 code_type = request.get("code_type", "surface")
@@ -699,9 +805,7 @@ class GatewayServer:
                 )
 
                 exec_ms = round((_time.time() - _t0) * 1000.0, 2)
-                avg_decode_ms = round(
-                    exec_ms / max(shots, 1), 6
-                )
+                avg_decode_ms = round(exec_ms / max(shots, 1), 6)
 
                 return {
                     "code_type": code_type,
@@ -724,10 +828,10 @@ class GatewayServer:
                 }
             except Exception as e:
                 logger.error(f"QEC simulation failed: {e}")
-                raise HTTPException(status_code=500, detail=str(e))
+                raise HTTPException(status_code=500, detail=str(e)) from e
 
         @app.post("/gateway/qec/decode-syndrome")
-        async def qec_decode_syndrome(request: Dict[str, Any]):
+        async def qec_decode_syndrome(request: dict[str, Any]):
             """Decode a single syndrome measurement (delegated).
 
             REAL deterministic decode: each triggered stabilizer (value 1)
@@ -740,6 +844,7 @@ class GatewayServer:
             the syndrome weight relative to the code's correction capacity.
             """
             import time as _time
+
             _t0 = _time.time()
             try:
                 syndrome_values = request.get("syndrome_values", [])
@@ -757,11 +862,13 @@ class GatewayServer:
                             # even rows = X-stabilizers -> Z error,
                             # odd rows = Z-stabilizers -> X error.
                             error_type = "X" if (row_idx % 2 == 1) else "Z"
-                            corrections.append({
-                                "qubit_index": qubit_index,
-                                "error_type": error_type,
-                                "cycle": 0,
-                            })
+                            corrections.append(
+                                {
+                                    "qubit_index": qubit_index,
+                                    "error_type": error_type,
+                                    "cycle": 0,
+                                }
+                            )
 
                 num_errors = triggered
                 # Correction capacity t = floor((d-1)/2). Grid is d x d, so
@@ -796,10 +903,10 @@ class GatewayServer:
                 }
             except Exception as e:
                 logger.error(f"Syndrome decode failed: {e}")
-                raise HTTPException(status_code=500, detail=str(e))
+                raise HTTPException(status_code=500, detail=str(e)) from e
 
         @app.post("/gateway/qec/bb-decoder")
-        async def qec_bb_decoder(request: Dict[str, Any]):
+        async def qec_bb_decoder(request: dict[str, Any]):
             """Bivariate Bicycle (BB) qLDPC code analysis (delegated).
 
             HONEST + DETERMINISTIC. A full BP-OSD qLDPC decoder is out of
@@ -816,6 +923,7 @@ class GatewayServer:
             derived deterministically from the inputs — no random draws.
             """
             import math as _math
+
             try:
                 code_family = request.get("code_family", "bb_72_12_6")
                 decoder = request.get("decoder", "bp_osd")
@@ -823,24 +931,54 @@ class GatewayServer:
                 rounds = int(request.get("rounds", 10))
 
                 bb_families = {
-                    "bb_72_12_6": {"n": 72, "k": 12, "d": 6, "encoding_rate": 12/72,
-                                   "threshold_bp_osd": 0.0081, "threshold_mwpm": 0.0072,
-                                   "threshold_union_find": 0.0068, "threshold_lookup_table": 0.0075},
-                    "bb_90_8_10": {"n": 90, "k": 8, "d": 10, "encoding_rate": 8/90,
-                                   "threshold_bp_osd": 0.0092, "threshold_mwpm": 0.0078,
-                                   "threshold_union_find": 0.0073, "threshold_lookup_table": 0.0080},
-                    "bb_144_12_12": {"n": 144, "k": 12, "d": 12, "encoding_rate": 12/144,
-                                     "threshold_bp_osd": 0.0110, "threshold_mwpm": 0.0095,
-                                     "threshold_union_find": 0.0088, "threshold_lookup_table": 0.0091},
-                    "bb_288_12_18": {"n": 288, "k": 12, "d": 18, "encoding_rate": 12/288,
-                                     "threshold_bp_osd": 0.0125, "threshold_mwpm": 0.0105,
-                                     "threshold_union_find": 0.0098, "threshold_lookup_table": 0.0100},
+                    "bb_72_12_6": {
+                        "n": 72,
+                        "k": 12,
+                        "d": 6,
+                        "encoding_rate": 12 / 72,
+                        "threshold_bp_osd": 0.0081,
+                        "threshold_mwpm": 0.0072,
+                        "threshold_union_find": 0.0068,
+                        "threshold_lookup_table": 0.0075,
+                    },
+                    "bb_90_8_10": {
+                        "n": 90,
+                        "k": 8,
+                        "d": 10,
+                        "encoding_rate": 8 / 90,
+                        "threshold_bp_osd": 0.0092,
+                        "threshold_mwpm": 0.0078,
+                        "threshold_union_find": 0.0073,
+                        "threshold_lookup_table": 0.0080,
+                    },
+                    "bb_144_12_12": {
+                        "n": 144,
+                        "k": 12,
+                        "d": 12,
+                        "encoding_rate": 12 / 144,
+                        "threshold_bp_osd": 0.0110,
+                        "threshold_mwpm": 0.0095,
+                        "threshold_union_find": 0.0088,
+                        "threshold_lookup_table": 0.0091,
+                    },
+                    "bb_288_12_18": {
+                        "n": 288,
+                        "k": 12,
+                        "d": 18,
+                        "encoding_rate": 12 / 288,
+                        "threshold_bp_osd": 0.0125,
+                        "threshold_mwpm": 0.0105,
+                        "threshold_union_find": 0.0098,
+                        "threshold_lookup_table": 0.0100,
+                    },
                 }
 
                 # Full-name-only validation: short forms / unknowns -> 400.
                 family = bb_families.get(code_family)
                 if not family:
-                    raise HTTPException(status_code=400, detail=f"Unknown code family: {code_family}")
+                    raise HTTPException(
+                        status_code=400, detail=f"Unknown code family: {code_family}"
+                    )
 
                 threshold_key = f"threshold_{decoder}"
                 threshold = family.get(threshold_key, 0.008)
@@ -856,7 +994,7 @@ class GatewayServer:
                 prefactor = 0.03
                 if p < threshold:
                     ratio = p / threshold if threshold > 0 else 1.0
-                    logical_error_rate = prefactor * (ratio ** exponent)
+                    logical_error_rate = prefactor * (ratio**exponent)
                     logical_error_rate = max(min(logical_error_rate, 1.0), 1e-15)
                 else:
                     # Above threshold: error correction no longer helps;
@@ -887,7 +1025,7 @@ class GatewayServer:
                 if "bp" in decoder:
                     # BP iterations grow as p approaches threshold.
                     closeness = min(p / max(threshold, 1e-9), 1.0)
-                    iterations = int(round(5 + 95 * closeness))
+                    iterations = round(5 + 95 * closeness)
                     convergence_iterations = max(5, min(100, iterations))
                 else:
                     convergence_iterations = None
@@ -916,7 +1054,9 @@ class GatewayServer:
                     "surface_code_comparison": {
                         "surface_code_qubits_needed": sc_total_for_same_k,
                         "bb_code_qubits_needed": n,
-                        "qubit_savings_percent": round((1 - n / sc_total_for_same_k) * 100, 1),
+                        "qubit_savings_percent": round(
+                            (1 - n / sc_total_for_same_k) * 100, 1
+                        ),
                         "surface_code_logical_error_rate": round(sc_logical, 12),
                         "bb_advantage": "BB codes achieve same distance with significantly fewer qubits",
                     },
@@ -935,7 +1075,7 @@ class GatewayServer:
                 raise
             except Exception as e:
                 logger.error(f"BB decoder simulation failed: {e}")
-                raise HTTPException(status_code=500, detail=str(e))
+                raise HTTPException(status_code=500, detail=str(e)) from e
 
         # ─── Q-Logos backend proxy (v1.1.0) ───
         # The gateway previously had zero routes that touched the Q-Logos
@@ -945,6 +1085,7 @@ class GatewayServer:
         # endpoints (Q-Logos_Backend), and gives us a single rate-limit
         # bottleneck for tier-gated APIs.
         import os as _os
+
         _QLOGOS_BASE = _os.environ.get(
             "QLOGOS_BACKEND_URL",
             "https://qlogos-api.swiftquantum.tech",
@@ -1001,14 +1142,18 @@ class GatewayServer:
                     )
             except httpx.RequestError as exc:
                 logger.warning("qlogos proxy upstream error %s: %s", target, exc)
-                raise HTTPException(status_code=502, detail=f"upstream unreachable: {exc}")
+                raise HTTPException(
+                    status_code=502, detail=f"upstream unreachable: {exc}"
+                )
 
             return JSONResponse(
                 status_code=upstream.status_code,
                 content=_safe_json(upstream),
                 headers={
-                    k: v for k, v in upstream.headers.items()
-                    if k.lower() in {"content-type", "x-tier-required", "x-rate-limit-remaining"}
+                    k: v
+                    for k, v in upstream.headers.items()
+                    if k.lower()
+                    in {"content-type", "x-tier-required", "x-rate-limit-remaining"}
                 },
             )
 
@@ -1020,7 +1165,8 @@ class GatewayServer:
 
                 if msg.type == MessageType.HEALTH_CHECK:
                     response = GatewayMessage.create_health_response(
-                        "healthy", self.server_name,
+                        "healthy",
+                        self.server_name,
                         {"uptime": time.time() - self.start_time},
                     )
                     return response.to_dict()
@@ -1033,12 +1179,14 @@ class GatewayServer:
                         target=msg.source,
                         correlation_id=msg.correlation_id,
                         payload={
-                            "backends": [{
-                                "name": info.name,
-                                "num_qubits": info.num_qubits,
-                                "technology": info.technology,
-                                "supported_gates": info.supported_gates,
-                            }],
+                            "backends": [
+                                {
+                                    "name": info.name,
+                                    "num_qubits": info.num_qubits,
+                                    "technology": info.technology,
+                                    "supported_gates": info.supported_gates,
+                                }
+                            ],
                         },
                     )
                     return response.to_dict()
@@ -1054,7 +1202,7 @@ class GatewayServer:
                         correlation_id=msg.correlation_id,
                         payload=result.to_dict(),
                     )
-                    self._jobs[result.job_id] = result.to_dict()
+                    self._store_job(result.job_id, result.to_dict())
                     return response.to_dict()
 
                 elif msg.type == MessageType.QEC_SIMULATE:
@@ -1094,18 +1242,21 @@ class GatewayServer:
                         correlation_id=msg.correlation_id,
                     ).to_dict()
 
-            except Exception as e:
+            # Broad on purpose: protocol contract: every failure becomes an ERROR message.
+            except Exception as e:  # noqa: BLE001
                 logger.error(f"Message handling failed: {e}")
                 return GatewayMessage.create_error(
-                    str(e), source=self.server_name,
+                    str(e),
+                    source=self.server_name,
                 ).to_dict()
 
         return app
 
-    def start(self, host: str = "0.0.0.0", port: int = 8090,
-              reload: bool = False) -> None:
+    def start(
+        self, host: str = "0.0.0.0", port: int = 8090, reload: bool = False
+    ) -> None:
         """Start the gateway server."""
-        if not FASTAPI_AVAILABLE:
+        if not FASTAPI_AVAILABLE or self.app is None:
             raise RuntimeError(
                 "FastAPI is required. Install with: pip install fastapi uvicorn"
             )
