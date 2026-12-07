@@ -1,0 +1,5 @@
+module sq_qplane {
+    header "sq_qplane.h"
+    link "sq_qplane"
+    export *
+}

@@ -1,0 +1,20 @@
+[package]
+name = "sq_qplane_ffi"
+description = "C ABI staticlib of sq-qplane for Swift (same pattern as SwiftQuantum RustEngine/quantum_turbo: staticlib + header + module.modulemap)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "sq_qplane"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+ir.workspace = true
+noise.workspace = true
+stabilizer.workspace = true
+statevector.workspace = true
+uf-decoder.workspace = true
+qec.workspace = true
+qasm3.workspace = true

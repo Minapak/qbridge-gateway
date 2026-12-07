@@ -1,0 +1,25 @@
+# Proves the PyO3 module builds and imports inside the same arm64 builder the
+# engine-service image uses (SwiftQuantum_Backend/Dockerfile: rust:1.82-slim-bookworm
+# + python3-dev, PYO3_PYTHON=python3, runtime python:3.11-slim, PYTHONPATH to the .so).
+#   docker build --platform linux/arm64 -f bindings/py/Dockerfile.arm64 -t sq-qplane-py:arm64 .
+FROM rust:1.82-slim-bookworm AS rust-builder
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-dev && rm -rf /var/lib/apt/lists/*
+ENV PYO3_PYTHON=python3
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates/ ./crates/
+COPY bindings/ ./bindings/
+# A build failure fails the image (no `|| true`, see SwiftQuantum_Backend v1.1.5).
+RUN cargo build --release -p sq_qplane_py -p sqp-cli && \
+    mkdir -p /out && \
+    cp target/release/libsq_qplane.so /out/sq_qplane.so && \
+    cp target/release/sqp /out/sqp && ls -l /out
+
+FROM python:3.11-slim
+WORKDIR /app
+RUN mkdir -p /app/sq_qplane
+COPY --from=rust-builder /out/sq_qplane.so /app/sq_qplane/
+COPY --from=rust-builder /out/sqp /usr/local/bin/sqp
+ENV PYTHONPATH=/app/sq_qplane
+COPY bindings/py/smoke_test.py /app/smoke_test.py
+CMD ["python", "/app/smoke_test.py"]

@@ -197,4 +197,4 @@ def test_cors_allows_upstream_authorization_header():
 def test_version_is_1_6_3():
     import gateway_agent
 
-    assert gateway_agent.__version__ == "1.6.4"
+    assert gateway_agent.__version__ == "1.6.5"

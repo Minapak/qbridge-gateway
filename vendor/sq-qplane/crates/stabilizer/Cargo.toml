@@ -1,0 +1,11 @@
+[package]
+name = "stabilizer"
+description = "Aaronson-Gottesman tableau simulator, bit-parallel Pauli-frame sampler and detector-error-model extraction"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ir.workspace = true
+noise.workspace = true

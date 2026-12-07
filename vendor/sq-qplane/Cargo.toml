@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/ir",
+  "crates/noise",
+  "crates/stabilizer",
+  "crates/statevector",
+  "crates/uf-decoder",
+  "crates/qec",
+  "crates/qasm3",
+  "crates/cli",
+  "bindings/py",
+  "bindings/wasm",
+  "bindings/ffi",
+
+
+
+
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Proprietary"
+rust-version = "1.82"
+
+[workspace.dependencies]
+ir = { path = "crates/ir" }
+noise = { path = "crates/noise" }
+stabilizer = { path = "crates/stabilizer" }
+statevector = { path = "crates/statevector" }
+uf-decoder = { path = "crates/uf-decoder" }
+qec = { path = "crates/qec" }
+qasm3 = { path = "crates/qasm3" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[profile.test]
+opt-level = 2

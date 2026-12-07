@@ -1,0 +1,24 @@
+[package]
+name = "sq_qplane_py"
+description = "PyO3 binding of sq-qplane (follows SwiftQuantum_Backend/rust_core: cdylib built with cargo inside the arm64 Docker builder)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "sq_qplane"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.22", features = ["extension-module"] }
+ir.workspace = true
+noise.workspace = true
+stabilizer.workspace = true
+statevector.workspace = true
+uf-decoder.workspace = true
+qec.workspace = true
+qasm3.workspace = true
+
+[build-dependencies]
+pyo3-build-config = "0.22"

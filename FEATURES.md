@@ -1,6 +1,6 @@
 # Gateway Agent Features
 
-**Version:** 1.6.4 (real numpy compute; auth fail-closed by default; Q-Logos proxy credential separation; claim registry + CI version contract; httpx runtime dependency; ALB-aware rate limit — code only, ECS service desired=0) | **Last Updated:** 2026-11-24
+**Version:** 1.6.5 (real QEC decoder engine shared with bridge-service, code only; real numpy compute; auth fail-closed by default; Q-Logos proxy credential separation; claim registry + CI version contract; httpx runtime dependency; ALB-aware rate limit — code only, ECS service desired=0) | **Last Updated:** 2026-11-24
 
 ## Core Features
 
@@ -31,9 +31,13 @@
 - `${ENV_VAR}` placeholder resolution at startup
 - Dynamic device discovery
 
-### QEC Delegation (real compute, v1.4.0)
-- **QEC simulation**: real seeded distance-d **repetition-code Monte-Carlo** (`/gateway/qec/simulate`). Injects X errors at rate `p` over `num_cycles` rounds, computes parity-check syndromes, and decodes via MWPM / Union-Find (min-weight pairing of adjacent defects) or Lookup (majority vote), measuring the **empirical** logical error rate. All `random.*` fudge removed; reproducible via a seeded numpy RNG.
-- **Syndrome decoding**: deterministic per-stabilizer decode (`/gateway/qec/decode-syndrome`) with correction proposals — a genuine decode, not a random draw.
+### QEC Delegation (real decoders, v1.6.5)
+- **QEC simulation** (`/gateway/qec/simulate`): Monte-Carlo error sampling + real decoding — PyMatching MWPM, Python Union-Find (optional sq-qplane
+  Rust core via `QBRIDGE_UF_BACKEND=rust`), exact d=3 lookup — on repetition (d 3–11) and rotated surface (d 3/5/7) codes under code-capacity,
+  phenomenological or circuit-level (Stim) noise. Same engine and fields as bridge-service 10.4.2 (+ `delegated`, `server`); seeded; Wilson 95 %
+  interval; work cap. Unsupported combinations → 422. A simulation, not a hardware measurement.
+- **Syndrome decoding** (`/gateway/qec/decode-syndrome`): decodes one grid ((d+1)×(d+1) for the surface code) with a real decoder and checks the
+  correction reproduces the syndrome.
 - **BB Code decoding**: honest, **deterministic analytic** qLDPC threshold estimate (`/gateway/qec/bb-decoder`) for 4 families (bb_72_12_6, bb_90_8_10, bb_144_12_12, bb_288_12_18). Uses `p_L = 0.03·(p/p_th)^ceil(d/2)` accumulated over rounds; the response carries `method = analytic_threshold_estimate` and a `notes` field stating it is **NOT** a full BP-OSD Monte-Carlo. Full-name-only validation (short forms → 400).
 - 6 protocol MessageTypes for QEC communication via `/gateway/message`
 - The Q-Bridge backend (bridge-service) delegates this compute to the gateway via `QUANTUMBRIDGE_GATEWAY_URL`
@@ -49,8 +53,8 @@
 | `/gateway/transpile` | POST | Transpile circuit | Yes |
 | `/gateway/job/{job_id}` | GET | Job status | Yes |
 | `/gateway/job/{job_id}/cancel` | POST | Acknowledge cancel (job already finished) | Yes |
-| `/gateway/qec/simulate` | POST | Real seeded repetition-code Monte-Carlo | Yes |
-| `/gateway/qec/decode-syndrome` | POST | Deterministic single-syndrome decode | Yes |
+| `/gateway/qec/simulate` | POST | Monte-Carlo + real decoders (v1.6.5) | Yes |
+| `/gateway/qec/decode-syndrome` | POST | Real decoder on one syndrome grid (v1.6.5) | Yes |
 | `/gateway/qec/bb-decoder` | POST | Honest analytic BB qLDPC estimate (not BP-OSD) | Yes |
 | `/gateway/qlogos/{path}` | ANY | Q-Logos proxy | Yes |
 | `/gateway/message` | POST | Protocol message | Yes |

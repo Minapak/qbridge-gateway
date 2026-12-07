@@ -184,7 +184,7 @@ class TestHealthEndpoint:
         assert "protocol_version" in data
         assert "uptime_seconds" in data
         assert "device" in data
-        assert data["version"] == "1.6.4"
+        assert data["version"] == "1.6.5"
         assert data["protocol_version"] == "1.0"
 
     async def test_health_check_uptime_positive(self, test_client):
@@ -455,11 +455,12 @@ class TestQECSimulateEndpoint:
                     "physical_error_rate": 0.001,
                     "shots": 500,
                     "num_cycles": 3,
-                    "noise_model": "depolarizing",
+                    "noise_model": "circuit_level",
                 },
             )
         assert resp.status_code == 200
         data = resp.json()
+        assert data["noise_model"] == "circuit_level"
         assert data["code_type"] == "surface"
         assert data["decoder_type"] == "mwpm"
         assert data["code_distance"] == 5
@@ -481,67 +482,131 @@ class TestQECSimulateEndpoint:
         assert data["total_shots"] == 1000
 
     async def test_qec_simulate_syndrome_history(self, test_client):
+        # phenomenological noise: one detection-event grid per round + final read-out
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/simulate",
-                json={"num_cycles": 5, "code_distance": 3},
+                json={
+                    "num_cycles": 5,
+                    "code_distance": 3,
+                    "noise_model": "phenomenological",
+                    "physical_error_rate": 0.01,
+                    "shots": 200,
+                    "include_curve": False,
+                },
             )
+        assert resp.status_code == 200, resp.text
         data = resp.json()
-        assert len(data["syndrome_history"]) == 5
+        assert len(data["syndrome_history"]) == 6
         for cycle_data in data["syndrome_history"]:
             assert "cycle" in cycle_data
-            assert "syndrome_values" in cycle_data
+            assert len(cycle_data["syndrome_values"]) == 4  # (d+1)x(d+1) grid
             assert "detected_errors" in cycle_data
 
-    async def test_qec_simulate_color_code(self, test_client):
+    async def test_qec_simulate_runs_a_real_decoder(self, test_client):
+        async with test_client as client:
+            resp = await client.post(
+                "/gateway/qec/simulate",
+                json={
+                    "code_distance": 5,
+                    "physical_error_rate": 0.06,
+                    "shots": 4000,
+                    "seed": 9,
+                    "include_curve": False,
+                },
+            )
+        data = resp.json()
+        assert (
+            data["model"] == "monte-carlo-decoder" and data["is_measurement"] is False
+        )
+        assert (
+            data["decoder"].startswith("pymatching")
+            and data["decoder_executed"] is True
+        )
+        # ~3.6 % for d=5 code capacity at p=0.06 (Stim+PyMatching reference)
+        assert 0.025 < data["logical_error_rate"] < 0.05
+        assert data["failure_count"] / data["total_shots"] == data["logical_error_rate"]
+
+    async def test_qec_simulate_color_code_is_rejected(self, test_client):
+        # there is no colour-code decoder; the old endpoint answered with a 1-D chain
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/simulate",
                 json={"code_type": "color", "code_distance": 7},
             )
-        assert resp.status_code == 200
-        assert resp.json()["code_type"] == "color"
+        assert resp.status_code == 422
 
     async def test_qec_simulate_union_find_decoder(self, test_client):
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/simulate",
-                json={"decoder_type": "union_find"},
+                json={
+                    "decoder_type": "union_find",
+                    "shots": 500,
+                    "include_curve": False,
+                },
             )
         assert resp.status_code == 200
         assert resp.json()["decoder_type"] == "union_find"
+        assert resp.json()["decoder"].startswith("union-find")
 
-    async def test_qec_simulate_lookup_decoder_large_distance(self, test_client):
+    async def test_qec_simulate_lookup_decoder_large_distance_rejected(
+        self, test_client
+    ):
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/simulate",
                 json={"decoder_type": "lookup", "code_distance": 7},
             )
-        assert resp.status_code == 200
+        assert resp.status_code == 422
 
-    async def test_qec_simulate_measurement_error_noise(self, test_client):
+    async def test_qec_simulate_lookup_decoder_d3(self, test_client):
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/simulate",
-                json={"noise_model": "measurement_error"},
+                json={
+                    "decoder_type": "lookup",
+                    "code_distance": 3,
+                    "physical_error_rate": 0.05,
+                    "shots": 1000,
+                    "include_curve": False,
+                },
             )
         assert resp.status_code == 200
-        assert resp.json()["noise_model"] == "measurement_error"
+        assert resp.json()["decoder"].startswith("lookup")
 
-    async def test_qec_simulate_idle_error_noise(self, test_client):
+    async def test_qec_simulate_circuit_level_noise(self, test_client):
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/simulate",
-                json={"noise_model": "idle_error"},
+                json={
+                    "noise_model": "circuit_level",
+                    "code_distance": 3,
+                    "num_cycles": 3,
+                    "physical_error_rate": 0.005,
+                    "shots": 1000,
+                    "include_curve": False,
+                },
             )
         assert resp.status_code == 200
+        assert resp.json()["noise_model"] == "circuit_level"
+        assert resp.json()["num_detectors"] > 0
+
+    async def test_qec_simulate_legacy_noise_labels_rejected(self, test_client):
+        async with test_client as client:
+            for label in ("measurement_error", "idle_error", "depolarizing"):
+                resp = await client.post(
+                    "/gateway/qec/simulate", json={"noise_model": label}
+                )
+                assert resp.status_code == 422
 
 
 @pytest.mark.asyncio
 class TestQECDecodeSyndromeEndpoint:
 
     async def test_decode_syndrome_basic(self, test_client):
-        syndrome = [[0, 1, 0], [1, 0, 0], [0, 0, 1]]
+        # X error on data qubit 4 (centre) of d=3 lights grid cells (1,2) and (2,1)
+        syndrome = [[0, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0, 0]]
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/decode-syndrome",
@@ -552,25 +617,45 @@ class TestQECDecodeSyndromeEndpoint:
             )
         assert resp.status_code == 200
         data = resp.json()
-        assert "corrections" in data
-        assert "logical_error" in data
-        assert "confidence" in data
+        assert data["corrections"] == [
+            {"qubit_index": 4, "error_type": "X", "cycle": 0}
+        ]
+        assert data["logical_error"] is False
+        assert 0.9 < data["confidence"] <= 1.0
         assert "decoding_time_ms" in data
         assert data["delegated"] is True
 
+    async def test_decode_syndrome_rejects_grid_without_code(self, test_client):
+        async with test_client as client:
+            resp = await client.post(
+                "/gateway/qec/decode-syndrome",
+                json={"syndrome_values": [[0, 1, 0], [1, 0, 0], [0, 0, 1]]},
+            )
+        assert resp.status_code == 422
+
     async def test_decode_syndrome_corrections_match_errors(self, test_client):
-        # 2 errors in syndrome
-        syndrome = [[1, 0], [0, 1]]
+        # two separated X errors on d=5 (t=2): MWPM returns exactly those qubits
+        from gateway_agent.qec_engine import rotated_surface_code
+
+        code = rotated_surface_code(5)
+        err = [0] * 25
+        err[6] = err[18] = 1
+        z = [
+            sum(code.hz[i][q] * err[q] for q in range(25)) % 2
+            for i in range(code.hz.shape[0])
+        ]
+        syndrome = code.syndrome_to_grid(z)
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/decode-syndrome",
                 json={"syndrome_values": syndrome, "decoder_type": "mwpm"},
             )
         data = resp.json()
-        assert len(data["corrections"]) == 2
+        assert sorted(c["qubit_index"] for c in data["corrections"]) == [6, 18]
+        assert all(c["error_type"] == "X" for c in data["corrections"])
 
     async def test_decode_syndrome_no_errors(self, test_client):
-        syndrome = [[0, 0], [0, 0]]
+        syndrome = [[0] * 4 for _ in range(4)]
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/decode-syndrome",
@@ -579,25 +664,44 @@ class TestQECDecodeSyndromeEndpoint:
         data = resp.json()
         assert len(data["corrections"]) == 0
         assert data["logical_error"] is False
+        assert data["confidence"] == 1.0
 
     async def test_decode_syndrome_lookup_decoder(self, test_client):
-        syndrome = [[1, 1], [1, 1]]
+        # X on (0,0) and (1,0) has the syndrome of a single X on (2,0): the
+        # d=3 table returns the weight-1 correction, which completes a logical
+        # X column — the expected failure mode of a distance-3 code.
+        from gateway_agent.qec_engine import rotated_surface_code
+
+        code = rotated_surface_code(3)
+        e = [0] * 9
+        e[0] = e[3] = 1
+        z = [
+            sum(code.hz[i][q] * e[q] for q in range(9)) % 2
+            for i in range(code.hz.shape[0])
+        ]
+        syndrome = code.syndrome_to_grid(z)
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/decode-syndrome",
                 json={"syndrome_values": syndrome, "decoder_type": "lookup"},
             )
         data = resp.json()
-        assert data["logical_error"] is True  # 4 errors > 3
+        assert data["corrections"] == [
+            {"qubit_index": 6, "error_type": "X", "cycle": 0}
+        ]
+        assert data["decoder"].startswith("lookup")
 
     async def test_decode_syndrome_union_find_decoder(self, test_client):
-        syndrome = [[1, 0], [0, 0]]
+        syndrome = [[0, 0, 0, 0], [0, 0, 1, 0], [0, 1, 0, 0], [0, 0, 0, 0]]
         async with test_client as client:
             resp = await client.post(
                 "/gateway/qec/decode-syndrome",
                 json={"syndrome_values": syndrome, "decoder_type": "union_find"},
             )
         assert resp.status_code == 200
+        assert resp.json()["corrections"] == [
+            {"qubit_index": 4, "error_type": "X", "cycle": 0}
+        ]
 
 
 @pytest.mark.asyncio
@@ -785,7 +889,12 @@ class TestMessageEndpoint:
                 json={
                     "type": "qec_decode_syndrome",
                     "payload": {
-                        "syndrome_values": [[1, 0], [0, 1]],
+                        "syndrome_values": [
+                            [0, 0, 0, 0],
+                            [0, 0, 1, 0],
+                            [0, 1, 0, 0],
+                            [0, 0, 0, 0],
+                        ],
                         "decoder_type": "mwpm",
                     },
                     "source": "backend",

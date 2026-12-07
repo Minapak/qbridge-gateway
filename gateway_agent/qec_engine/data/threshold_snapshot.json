@@ -1,0 +1,1187 @@
+{
+ "engine_version": "1.0.0",
+ "decoder": "mwpm (pymatching 2.4.0)",
+ "stim_version": "1.16.0",
+ "generated": "2026-12-07",
+ "shots_per_point": 50000,
+ "observable": "Z_L, memory-Z experiment (X-type errors)",
+ "rounds": "1 for code_capacity, d for phenomenological and circuit_level",
+ "curves": {
+  "surface/code_capacity": {
+   "points": [
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.04,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 1205,
+     "logical_error_rate": 0.0241,
+     "seed": 6541439906291394712
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.06,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 2593,
+     "logical_error_rate": 0.05186,
+     "seed": 1528078786967612240
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.08,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 4133,
+     "logical_error_rate": 0.08266,
+     "seed": 5310516542989684607
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.09,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 4980,
+     "logical_error_rate": 0.0996,
+     "seed": 2855441499350709920
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.1,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 6023,
+     "logical_error_rate": 0.12046,
+     "seed": 5370228054610202056
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.11,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 7030,
+     "logical_error_rate": 0.1406,
+     "seed": 6194721938446614411
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.12,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 7787,
+     "logical_error_rate": 0.15574,
+     "seed": 6892155161380434269
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.14,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 10024,
+     "logical_error_rate": 0.20048,
+     "seed": 6920704581599968927
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.04,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 681,
+     "logical_error_rate": 0.01362,
+     "seed": 3272227122927229342
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.06,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 1877,
+     "logical_error_rate": 0.03754,
+     "seed": 2537892802055369760
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.08,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 3773,
+     "logical_error_rate": 0.07546,
+     "seed": 3695220468421633565
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.09,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 5019,
+     "logical_error_rate": 0.10038,
+     "seed": 445762996169079946
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.1,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 6233,
+     "logical_error_rate": 0.12466,
+     "seed": 492432455632025168
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.11,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 7573,
+     "logical_error_rate": 0.15146,
+     "seed": 3117750858260657179
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.12,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 8855,
+     "logical_error_rate": 0.1771,
+     "seed": 7233056390093685317
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.14,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 11636,
+     "logical_error_rate": 0.23272,
+     "seed": 3422894932647232092
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.04,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 405,
+     "logical_error_rate": 0.0081,
+     "seed": 1068947329899533053
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.06,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 1480,
+     "logical_error_rate": 0.0296,
+     "seed": 1845068366986456424
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.08,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 3587,
+     "logical_error_rate": 0.07174,
+     "seed": 5107785443597365758
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.09,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 4885,
+     "logical_error_rate": 0.0977,
+     "seed": 8335765783062046002
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.1,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 6383,
+     "logical_error_rate": 0.12766,
+     "seed": 6633925549374586753
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.11,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 7926,
+     "logical_error_rate": 0.15852,
+     "seed": 9088288932479678458
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.12,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 9587,
+     "logical_error_rate": 0.19174,
+     "seed": 6287213751200370744
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.14,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 13021,
+     "logical_error_rate": 0.26042,
+     "seed": 839013842326409457
+    }
+   ],
+   "crossing_d3_d7": 0.09239358040935568,
+   "crossing_d3_d5": 0.08916803472252545,
+   "crossing_d5_d7": 0.09519139425870503
+  },
+  "surface/phenomenological": {
+   "points": [
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.01,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 696,
+     "logical_error_rate": 0.01392,
+     "seed": 837018480029326175
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.015,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 1528,
+     "logical_error_rate": 0.03056,
+     "seed": 733047978216014188
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.02,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 2626,
+     "logical_error_rate": 0.05252,
+     "seed": 2863540088663532977
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.025,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 3733,
+     "logical_error_rate": 0.07466,
+     "seed": 5110619367499383076
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.03,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 4858,
+     "logical_error_rate": 0.09716,
+     "seed": 3275649833063883715
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.035,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 6333,
+     "logical_error_rate": 0.12666,
+     "seed": 1383326125754826720
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.04,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 7769,
+     "logical_error_rate": 0.15538,
+     "seed": 4750941875187807458
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.05,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 10514,
+     "logical_error_rate": 0.21028,
+     "seed": 5374367444793768227
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.01,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 272,
+     "logical_error_rate": 0.00544,
+     "seed": 5539149824820813257
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.015,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 897,
+     "logical_error_rate": 0.01794,
+     "seed": 180563158261483810
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.02,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 1917,
+     "logical_error_rate": 0.03834,
+     "seed": 966599610103149748
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.025,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 3497,
+     "logical_error_rate": 0.06994,
+     "seed": 5924751008078045763
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.03,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 5266,
+     "logical_error_rate": 0.10532,
+     "seed": 8324343836202225266
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.035,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 7422,
+     "logical_error_rate": 0.14844,
+     "seed": 8868862598193489549
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.04,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 9902,
+     "logical_error_rate": 0.19804,
+     "seed": 926265486253911375
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.05,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 14225,
+     "logical_error_rate": 0.2845,
+     "seed": 4601806122523378118
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.01,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 110,
+     "logical_error_rate": 0.0022,
+     "seed": 1894208924192595985
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.015,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 493,
+     "logical_error_rate": 0.00986,
+     "seed": 7073586881830968469
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.02,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 1443,
+     "logical_error_rate": 0.02886,
+     "seed": 7885953939528605295
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.025,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 3133,
+     "logical_error_rate": 0.06266,
+     "seed": 3011141063541054587
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.03,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 5430,
+     "logical_error_rate": 0.1086,
+     "seed": 6458159394851157219
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.035,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 8346,
+     "logical_error_rate": 0.16692,
+     "seed": 8525945789784281005
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.04,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 11825,
+     "logical_error_rate": 0.2365,
+     "seed": 4728041936843843293
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.05,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 17904,
+     "logical_error_rate": 0.35808,
+     "seed": 5537937726716229621
+    }
+   ],
+   "crossing_d3_d7": 0.02794865978317471,
+   "crossing_d3_d5": 0.02712502758350917,
+   "crossing_d5_d7": 0.02883021412477034
+  },
+  "surface/circuit_level": {
+   "points": [
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.002,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 164,
+     "logical_error_rate": 0.00328,
+     "seed": 659852519806572639
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.003,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 348,
+     "logical_error_rate": 0.00696,
+     "seed": 4290575755507126675
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.004,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 583,
+     "logical_error_rate": 0.01166,
+     "seed": 3933327611287716766
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.005,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 865,
+     "logical_error_rate": 0.0173,
+     "seed": 4715854654919800836
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.006,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 1161,
+     "logical_error_rate": 0.02322,
+     "seed": 5414309316285380449
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.007,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 1548,
+     "logical_error_rate": 0.03096,
+     "seed": 1729922599155830475
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.008,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 2015,
+     "logical_error_rate": 0.0403,
+     "seed": 4650117628598232308
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.01,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 2935,
+     "logical_error_rate": 0.0587,
+     "seed": 2088746259949058174
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.002,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 59,
+     "logical_error_rate": 0.00118,
+     "seed": 8053268410453702933
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.003,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 165,
+     "logical_error_rate": 0.0033,
+     "seed": 1838333747216756519
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.004,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 395,
+     "logical_error_rate": 0.0079,
+     "seed": 3186600621057472019
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.005,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 649,
+     "logical_error_rate": 0.01298,
+     "seed": 2317323017714744289
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.006,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 1150,
+     "logical_error_rate": 0.023,
+     "seed": 870290119090426386
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.007,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 1808,
+     "logical_error_rate": 0.03616,
+     "seed": 6255873361483164731
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.008,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 2463,
+     "logical_error_rate": 0.04926,
+     "seed": 7330507525146571418
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.01,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 4089,
+     "logical_error_rate": 0.08178,
+     "seed": 8076356255616791288
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.002,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 24,
+     "logical_error_rate": 0.00048,
+     "seed": 8453974478075677790
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.003,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 71,
+     "logical_error_rate": 0.00142,
+     "seed": 5239957039592696524
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.004,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 206,
+     "logical_error_rate": 0.00412,
+     "seed": 4965157240322997185
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.005,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 494,
+     "logical_error_rate": 0.00988,
+     "seed": 4125748874168398806
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.006,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 983,
+     "logical_error_rate": 0.01966,
+     "seed": 3485005310926997562
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.007,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 1742,
+     "logical_error_rate": 0.03484,
+     "seed": 2738678653393891716
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.008,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 2603,
+     "logical_error_rate": 0.05206,
+     "seed": 5852522480812927563
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.01,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 5187,
+     "logical_error_rate": 0.10374,
+     "seed": 8896746266860803198
+    }
+   ],
+   "crossing_d3_d7": 0.006566203087399265,
+   "crossing_d3_d5": 0.006053673606480278,
+   "crossing_d5_d7": 0.007386171444804245
+  },
+  "repetition/code_capacity": {
+   "points": [
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.1,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 1420,
+     "logical_error_rate": 0.0284,
+     "seed": 3683110046601897105
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.2,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 5091,
+     "logical_error_rate": 0.10182,
+     "seed": 7068912697762052583
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.3,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 10670,
+     "logical_error_rate": 0.2134,
+     "seed": 8431026907911264110
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.4,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 17698,
+     "logical_error_rate": 0.35396,
+     "seed": 8611063772614945650
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.45,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 21253,
+     "logical_error_rate": 0.42506,
+     "seed": 6774508646533816008
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.1,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 438,
+     "logical_error_rate": 0.00876,
+     "seed": 1454270480534878515
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.2,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 2925,
+     "logical_error_rate": 0.0585,
+     "seed": 2860365508838655887
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.3,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 8105,
+     "logical_error_rate": 0.1621,
+     "seed": 1193584890988953723
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.4,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 15926,
+     "logical_error_rate": 0.31852,
+     "seed": 4849059495563323513
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.45,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 20359,
+     "logical_error_rate": 0.40718,
+     "seed": 2230176309931448160
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.1,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 110,
+     "logical_error_rate": 0.0022,
+     "seed": 3392756531182140265
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.2,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 1668,
+     "logical_error_rate": 0.03336,
+     "seed": 2741342701138659094
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.3,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 6335,
+     "logical_error_rate": 0.1267,
+     "seed": 670819199380142031
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.4,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 14579,
+     "logical_error_rate": 0.29158,
+     "seed": 2279091973482961323
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.45,
+     "rounds": 1,
+     "shots": 50000,
+     "failures": 19391,
+     "logical_error_rate": 0.38782,
+     "seed": 5065692286168272306
+    }
+   ],
+   "crossing_d3_d7": null,
+   "crossing_d3_d5": null,
+   "crossing_d5_d7": null
+  },
+  "repetition/phenomenological": {
+   "points": [
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.02,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 596,
+     "logical_error_rate": 0.01192,
+     "seed": 3635883158374100945
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.04,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 2320,
+     "logical_error_rate": 0.0464,
+     "seed": 6576248885629905569
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.06,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 4618,
+     "logical_error_rate": 0.09236,
+     "seed": 2239780738405025800
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.08,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 7101,
+     "logical_error_rate": 0.14202,
+     "seed": 349611288002410168
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.1,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 9866,
+     "logical_error_rate": 0.19732,
+     "seed": 3675847880071288170
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.12,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 12323,
+     "logical_error_rate": 0.24646,
+     "seed": 7085562096406550967
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.02,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 98,
+     "logical_error_rate": 0.00196,
+     "seed": 1247765841157418543
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.04,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 795,
+     "logical_error_rate": 0.0159,
+     "seed": 2877651333407880438
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.06,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 2526,
+     "logical_error_rate": 0.05052,
+     "seed": 8881792150530027761
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.08,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 5145,
+     "logical_error_rate": 0.1029,
+     "seed": 127771296143727529
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.1,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 8513,
+     "logical_error_rate": 0.17026,
+     "seed": 2486888304245159929
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.12,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 11961,
+     "logical_error_rate": 0.23922,
+     "seed": 6949055396240558787
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.02,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 23,
+     "logical_error_rate": 0.00046,
+     "seed": 3173155719268978689
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.04,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 346,
+     "logical_error_rate": 0.00692,
+     "seed": 6740271973968035646
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.06,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 1650,
+     "logical_error_rate": 0.033,
+     "seed": 2626139824212434178
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.08,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 4145,
+     "logical_error_rate": 0.0829,
+     "seed": 6528833236784211779
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.1,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 8034,
+     "logical_error_rate": 0.16068,
+     "seed": 2885853449563356430
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.12,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 12450,
+     "logical_error_rate": 0.249,
+     "seed": 6597155155179291581
+    }
+   ],
+   "crossing_d3_d7": 0.1189643396745051,
+   "crossing_d3_d5": null,
+   "crossing_d5_d7": 0.11137819425130734
+  },
+  "repetition/circuit_level": {
+   "points": [
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.01,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 355,
+     "logical_error_rate": 0.0071,
+     "seed": 6263201251940565755
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.02,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 1351,
+     "logical_error_rate": 0.02702,
+     "seed": 9202303760290010245
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.04,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 4315,
+     "logical_error_rate": 0.0863,
+     "seed": 5936912359419695567
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.06,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 7999,
+     "logical_error_rate": 0.15998,
+     "seed": 7416062115106910831
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.08,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 11700,
+     "logical_error_rate": 0.234,
+     "seed": 9127499078635776356
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.1,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 14813,
+     "logical_error_rate": 0.29626,
+     "seed": 1540443440502871385
+    },
+    {
+     "code_distance": 3,
+     "physical_error_rate": 0.12,
+     "rounds": 3,
+     "shots": 50000,
+     "failures": 17525,
+     "logical_error_rate": 0.3505,
+     "seed": 3197908115337906757
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.01,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 82,
+     "logical_error_rate": 0.00164,
+     "seed": 8864708407949173339
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.02,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 544,
+     "logical_error_rate": 0.01088,
+     "seed": 5313237816883464627
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.04,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 3532,
+     "logical_error_rate": 0.07064,
+     "seed": 8048073307783821714
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.06,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 8376,
+     "logical_error_rate": 0.16752,
+     "seed": 713630563536715105
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.08,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 13430,
+     "logical_error_rate": 0.2686,
+     "seed": 854980229202594923
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.1,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 17326,
+     "logical_error_rate": 0.34652,
+     "seed": 2254378739338326935
+    },
+    {
+     "code_distance": 5,
+     "physical_error_rate": 0.12,
+     "rounds": 5,
+     "shots": 50000,
+     "failures": 20380,
+     "logical_error_rate": 0.4076,
+     "seed": 2691376016768820449
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.01,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 15,
+     "logical_error_rate": 0.0003,
+     "seed": 3246181812398073133
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.02,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 229,
+     "logical_error_rate": 0.00458,
+     "seed": 7693111890564132173
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.04,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 2747,
+     "logical_error_rate": 0.05494,
+     "seed": 1332099936782375706
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.06,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 8714,
+     "logical_error_rate": 0.17428,
+     "seed": 4128914066143593315
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.08,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 14818,
+     "logical_error_rate": 0.29636,
+     "seed": 4999507172527876401
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.1,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 19746,
+     "logical_error_rate": 0.39492,
+     "seed": 4091114428698857199
+    },
+    {
+     "code_distance": 7,
+     "physical_error_rate": 0.12,
+     "rounds": 7,
+     "shots": 50000,
+     "failures": 22076,
+     "logical_error_rate": 0.44152,
+     "seed": 6439932798871121475
+    }
+   ],
+   "crossing_d3_d7": 0.05624545510165836,
+   "crossing_d3_d5": 0.055619031078406524,
+   "crossing_d5_d7": 0.05678129314039231
+  }
+ }
+}

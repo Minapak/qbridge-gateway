@@ -1,12 +1,12 @@
 # Gateway Agent Architecture
 
-**Version:** 1.6.4 (real numpy compute; auth fail-closed by default; httpx runtime dependency; ALB-aware rate limit — code only, ECS service desired=0) | **Last Updated:** 2026-11-24
+**Version:** 1.6.5 (real QEC decoder engine shared with bridge-service; real numpy statevector; auth fail-closed by default; httpx runtime dependency; ALB-aware rate limit — code only, ECS service desired=0) | **Last Updated:** 2026-12-07
 
 ## Overview
 
 The Gateway Agent is a FastAPI REST device gateway that bridges the SwiftQuantum ecosystem with quantum hardware backends (or simulators). It provides provider discovery, backend management, real circuit execution, QEC delegation, and a Q-Logos backend pass-through proxy. Its AWS ECS Fargate service behind the shared `sq-unified-alb` exists but is stopped (desiredCount 0); the last deployed build is v1.6.0. It has no database and no user accounts: callers authenticate with one shared API key.
 
-As of **v1.4.0 (2026-06-11)** the compute paths are no longer mocked. The `LocalSimulator` is a real dense numpy statevector engine, QEC simulation is a real seeded repetition-code Monte-Carlo, and the BB qLDPC endpoint is an honest deterministic analytic threshold estimate (clearly labelled, not a full BP-OSD simulation).
+As of **v1.4.0 (2026-06-11)** the compute paths are no longer mocked. The `LocalSimulator` is a real dense numpy statevector engine; since **v1.6.5** QEC runs the real decoder engine shared with bridge-service (before: a seeded repetition-code heuristic), and the BB qLDPC endpoint is an honest deterministic analytic threshold estimate (clearly labelled, not a full BP-OSD simulation).
 
 ## Compute Engines (v1.4.0)
 
@@ -17,12 +17,16 @@ As of **v1.4.0 (2026-06-11)** the compute paths are no longer mocked. The `Local
 - Capped at **20 qubits** (`MAX_STATEVECTOR_QUBITS`; a 20-qubit complex128 statevector is ≈16 MB). Unsupported gates raise `ValueError` — no fabricated output.
 - `transpile()` is a real basis-decomposition pass (SWAP → 3×CX, Sdg/Tdg → RZ, CNOT → CX) that reports real single-/two-qubit gate counts, basis-gate list, and depth (greedy per-qubit layering).
 
-### Real QEC Monte-Carlo (`server.py` → `_qec_monte_carlo`)
-- Distance-d repetition code: `d` data qubits, `d−1` parity checks. Injects X errors at rate `p` (× a noise-model multiplier) per data qubit per round across `num_cycles` rounds with a **seeded** numpy RNG, computes parity-check syndromes (`s_i = e_i ⊕ e_{i+1}`), and decodes:
-  - **mwpm / union_find** — minimum-weight pairing of adjacent syndrome defects on the 1-D chain;
-  - **lookup** — majority-vote / threshold decode.
-- Counts a logical-X failure when the decoded register has odd residual parity, and reports the **empirical** logical error rate over the shots. `method = monte_carlo_repetition_code_seeded`. All `random.gauss`/`random.uniform` removed.
-- `/gateway/qec/decode-syndrome` performs a deterministic per-stabilizer decode (`method = deterministic_repetition_decode`).
+### QEC engine (`gateway_agent/qec_engine/`, v1.6.5)
+- Byte-identical copy of Q-Bridge_Backend `app/qec_engine/` (engine 1.0.0), pinned by `MANIFEST.sha256` and `tests/test_qec_engine_gateway.py`.
+  Change both copies together.
+- Codes: repetition (d 3–11), rotated surface (d 3/5/7). Noise: code-capacity, phenomenological, circuit-level (Stim memory circuit + DEM).
+- Decoders run on every sampled syndrome: PyMatching MWPM, `PythonUnionFindCore` (growth, merge, peeling; `QBRIDGE_UF_BACKEND=rust` →
+  sq-qplane `UnionFindCore`, compiled into the image from `vendor/sq-qplane/`), exact lookup (≤12 detectors, d=3).
+- Seeded (sha256 of the request unless `seed` is given), Wilson 95 % interval, work cap `QEC_MAX_WORK` (default 15,000,000).
+- `server.py` `_qec_simulate_payload` / `_qec_decode_payload` validate the body (422 on unsupported combinations) and call the engine via
+  `asyncio.to_thread`. Responses = bridge-service 10.4.2 schema + `delegated`, `server`. The v1.4.0 repetition-chain heuristic
+  (`_qec_monte_carlo`, `_qec_seed`) was deleted in v1.6.5.
 
 ### Honest BB analytic model (`server.py` → `/gateway/qec/bb-decoder`)
 - Bivariate-Bicycle qLDPC analysis for 4 families: `bb_72_12_6`, `bb_90_8_10`, `bb_144_12_12`, `bb_288_12_18`.
@@ -77,7 +81,7 @@ As of **v1.4.0 (2026-06-11)** the compute paths are no longer mocked. The `Local
 ```
 
 Gateway Agent serves as the **real computation engine** for the Q-Bridge backend (bridge-service). The backend delegates to this gateway via the `QUANTUMBRIDGE_GATEWAY_URL` env var (pointing at `qbridge-api.swiftquantum.tech`); it does not compute QEC/BB locally. The gateway runs:
-- **QEC Simulation**: real seeded distance-d repetition-code Monte-Carlo with MWPM / Union-Find / Lookup decoders (empirical logical error rate)
+- **QEC Simulation** (v1.6.5): Monte-Carlo + PyMatching MWPM / Union-Find / d=3 lookup on repetition and surface codes — the same engine as bridge-service 10.4.2
 - **Syndrome Decoding**: deterministic single-syndrome decode with correction proposals
 - **BB Code Decoding**: honest deterministic **analytic** qLDPC threshold estimate (4 code families) — explicitly labelled, NOT a full BP-OSD Monte-Carlo
 
@@ -91,8 +95,8 @@ Gateway Agent serves as the **real computation engine** for the Q-Bridge backend
 | `/gateway/transpile` | POST | Transpile circuit for device-native gates |
 | `/gateway/job/{job_id}` | GET | Get job status and results |
 | `/gateway/job/{job_id}/cancel` | POST | Returns `cancelled: true` for a known job id (404 otherwise); execution is synchronous, so nothing is actually stopped |
-| `/gateway/qec/simulate` | POST | Real seeded repetition-code Monte-Carlo |
-| `/gateway/qec/decode-syndrome` | POST | Deterministic single-syndrome decode |
+| `/gateway/qec/simulate` | POST | Monte-Carlo + real decoders (shared engine, v1.6.5) |
+| `/gateway/qec/decode-syndrome` | POST | Real decoder on one syndrome grid (v1.6.5) |
 | `/gateway/qec/bb-decoder` | POST | Honest analytic BB qLDPC threshold estimate |
 | `/gateway/qlogos/{path:path}` | ANY | Q-Logos backend pass-through proxy (needs `httpx`, a runtime dependency since v1.6.4) |
 | `/gateway/message` | POST | Generic gateway protocol message |

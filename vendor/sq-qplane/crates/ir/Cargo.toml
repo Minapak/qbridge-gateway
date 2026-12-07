@@ -1,0 +1,9 @@
+[package]
+name = "ir"
+description = "sq-qplane shared circuit IR, Stim-dialect text I/O, detector error model type, deterministic RNG"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]

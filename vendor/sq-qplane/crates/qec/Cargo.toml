@@ -1,0 +1,16 @@
+[package]
+name = "qec"
+description = "Repetition and rotated surface code memory circuits with detectors/observables; memory experiments"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ir.workspace = true
+noise.workspace = true
+stabilizer.workspace = true
+uf-decoder.workspace = true
+
+[dev-dependencies]
+uf-decoder = { workspace = true, features = ["mutation"] }

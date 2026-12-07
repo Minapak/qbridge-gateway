@@ -6,7 +6,8 @@ Gateway Agent는 다중 양자 하드웨어 프로바이더를 연결하는 게�
 
 - **Framework**: pytest + pytest-asyncio
 - **Test files**: 9 test modules in `tests/` (plus `conftest.py`)
-- **Test count**: **258 tests passing** (v1.6.4, 2026-11-24, Python 3.11 and 3.12 — +5 `tests/test_audit_fixes_2026_11_24.py`: httpx is a runtime dependency, `X-Forwarded-For` trusted only from a private peer, limiter evicts idle clients, job store capped at 1,000). Previously 253 (v1.6.3, 2026-09-25 — +3 `tests/test_version_contract.py`: `__version__` == pyproject == CHANGELOG head, `scripts/claims-check .` exit 0, every test cited in `_marketing/claims.yaml` exists). Previously 250 (v1.6.2, 2026-09-25 — +8 `tests/test_qlogos_proxy_headers.py`: gateway key never forwarded to Q-Logos, `X-Upstream-Authorization` → upstream `Authorization`, `X-PQC-*` dropped, middleware 401/403 before proxy, CORS). Run: `python3 -m pytest tests -q`. Previously 242 (v1.6.1, 2026-09-23 — +11 for fail-closed-by-default: explicit dev envs open, unset/unknown envs 503; `tests/conftest.py` pins `ENVIRONMENT=test`). Previously 231 (v1.6.0). The v1.4.0 real-compute cut ended at 221 (5 tests that asserted the old mock behaviour were updated to assert the real numpy statevector / QEC Monte-Carlo behaviour); v1.6.0 added the production fail-closed auth + `/health`-in-PUBLIC_PATHS coverage.
+- **Test count**: **278 passed** (v1.6.5, run 2026-12-08 on a copy of the working tree in `~/.rea_build/qbridge-gateway`, Python 3.11.14, with `stim`/`pymatching` and the sq-qplane extension installed via `scripts/build_sq_qplane.sh`; same number as the W5 report of 2026-12-07). New: `tests/test_qec_engine_gateway.py` (engine copy == MANIFEST, real decodes), `tests/test_qec_uf_rust_core_gateway.py` (7, Rust UF — needs `sq_qplane`), `tests/test_sq_qplane_vendor_manifest.py`; `tests/test_server.py` QEC tests rewritten (real correction positions, colour 422, lookup d=7 422, circuit-level). Lint on the same copy: `ruff check gateway_agent/` clean, `mypy gateway_agent/ --ignore-missing-imports` clean, `black --check gateway_agent/ tests/` → 2 test files would be reformatted (`tests/test_sq_qplane_vendor_manifest.py`, `tests/test_qec_uf_rust_core_gateway.py`, black 26.12.0) — CI's Code Quality job will flag them until formatted.
+- Previous: 258 passed (v1.6.4, 2026-11-24).
 
 ---
 
@@ -57,17 +58,19 @@ A circuit requesting **>20 qubits** fails validation (the statevector engine
 is capped at `MAX_STATEVECTOR_QUBITS = 20`); unsupported gates raise and the
 job returns `success: false` with an error — no fabricated counts.
 
-### 2. QEC simulate → deterministic for fixed inputs
+### 2. QEC simulate → real decoder, deterministic for a fixed seed (v1.6.5)
 
 ```python
-from gateway_agent.server import _qec_monte_carlo
-a = _qec_monte_carlo("repetition", "mwpm", d=5, p=0.05, shots=2000, num_cycles=3, noise_model="depolarizing")
-b = _qec_monte_carlo("repetition", "mwpm", d=5, p=0.05, shots=2000, num_cycles=3, noise_model="depolarizing")
-assert a["measured_rate"] == b["measured_rate"]   # seeded numpy RNG → reproducible
+from gateway_agent.server import _qec_simulate_payload
+body = {"code_type": "surface", "decoder_type": "mwpm", "code_distance": 3, "physical_error_rate": 0.05,
+        "shots": 2000, "noise_model": "code_capacity", "seed": 7}
+a = _qec_simulate_payload(body); b = _qec_simulate_payload(body)
+assert a["failure_count"] == b["failure_count"]        # same seed → same counts
+assert a["decoder_executed"] is True and a["is_measurement"] is False
 ```
 
-The reported `logical_error_rate` is the **empirical** failure fraction over
-the shots (`method = monte_carlo_repetition_code_seeded`), not a random draw.
+`logical_error_rate` = failures / shots after a real decode of every sampled syndrome. `code_type: "color"` or
+`decoder_type: "lookup"` with `code_distance: 7` → the HTTP endpoint answers 422.
 
 ### 3. BB decoder → full-name validation (short forms → 400)
 

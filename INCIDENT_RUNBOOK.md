@@ -10,7 +10,7 @@ production. Pair with `MONITORING.md` (signals) and `OPS.md` (routine ops).
 | Region / Account | `ap-northeast-2` / `470485006174` |
 | Cluster | `swiftquantum-production-cluster` |
 | Service | `qbridge-gateway-service` |
-| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1–1.6.4 not deployed |
+| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1–1.6.4 not deployed; v1.6.5 (2026-12-07, real QEC decoders) in the working tree, not committed or deployed |
 | Host | `qbridge-api.swiftquantum.tech` (ALB `sq-unified-alb`, rule prio 21) |
 | Target group | `uni-qbridge-gw-tg` (port 8090, HC `/gateway/health`) |
 | Log group | `/ecs/qbridge-gateway` |
@@ -101,7 +101,13 @@ Native gateway endpoints are independent — this is a downstream issue.
 ### C2. Execute/QEC returns errors or wrong shape (real-compute regression)
 
 v1.4.0 made execute/QEC **real compute** (numpy statevector + repetition-code
-Monte-Carlo). Symptoms and checks:
+Monte-Carlo); v1.6.5 replaced the QEC part with the real decoder engine shared with
+bridge-service (`gateway_agent/qec_engine/`, stim + pymatching). Symptoms and checks:
+
+0. (v1.6.5+) QEC → **422** for colour code, lookup at d ≥ 5 or legacy noise labels: expected — the engine does
+   not offer them. `ImportError` for `stim`/`pymatching` → the image was built without the wheel stage. Errors naming
+   `sq_qplane` → only with `QBRIDGE_UF_BACKEND=rust`; unset it to use the Python UF. Slow QEC: the TD is 0.25 vCPU /
+   512 MB (bridge-service's 3.8 s worst case was measured at 0.5 vCPU / 1 GB); lower `QEC_MAX_WORK` if needed.
 
 1. `success: false` with an error like `Unsupported … gate` or
    `… capped at 20` → expected behaviour: the statevector engine rejects

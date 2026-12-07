@@ -6,7 +6,7 @@
 
 ## Service Information
 
-- **Service**: Q-Bridge Gateway Agent v1.6.4 (real numpy compute; auth fail-closed by default — code only; ECS service stopped at desiredCount 0, task def `qbridge-gateway:6` = v1.6.0)
+- **Service**: Q-Bridge Gateway Agent v1.6.5 (real QEC decoder engine shared with bridge-service 10.4.2; real numpy compute; auth fail-closed by default — code only; ECS service stopped at desiredCount 0, task def `qbridge-gateway:6` = v1.6.0)
 - **Framework**: FastAPI
 - **Port**: 8090 (default)
 - **Protocol**: SwiftQuantum Gateway Protocol v1.0
@@ -117,20 +117,20 @@ Endpoints for tracking and managing submitted quantum jobs.
 
 ---
 
-## Section 4: QEC Delegation (real compute, v1.4.0)
+## Section 4: QEC Delegation (real decoders, v1.6.5)
 
 QEC (Quantum Error Correction) endpoints delegated from the Q-Bridge backend (bridge-service, via `QUANTUMBRIDGE_GATEWAY_URL`). Per-endpoint real status:
 
-- **`/gateway/qec/simulate`** — REAL seeded distance-d **repetition-code Monte-Carlo**: inject X errors over rounds → parity-check syndromes → MWPM/union-find/lookup decode → empirical logical error rate. `method = monte_carlo_repetition_code_seeded`. Deterministic for fixed inputs.
-- **`/gateway/qec/decode-syndrome`** — REAL deterministic per-stabilizer decode. `method = deterministic_repetition_decode`.
+- **`/gateway/qec/simulate`** — v1.6.5: Monte-Carlo error sampling + real decoding (PyMatching MWPM / Python Union-Find / exact d=3 lookup) on repetition (d 3–11) and rotated surface (d 3/5/7) codes, code-capacity / phenomenological / circuit-level noise. Same request and response fields as bridge-service 10.4.2 `POST /api/v1/qec/simulate` (+ `delegated`, `server`). Seeded → deterministic. Unsupported combinations → 422.
+- **`/gateway/qec/decode-syndrome`** — v1.6.5: real decoder on one syndrome grid ((d+1)×(d+1) for the surface code), correction checked against the syndrome.
 - **`/gateway/qec/bb-decoder`** — HONEST deterministic **analytic** threshold estimate, **NOT** a full BP-OSD Monte-Carlo. `method = analytic_threshold_estimate` + a `notes` field saying so.
 
 ### API Endpoints
 
 | Action | Method | URL | Auth |
 |--------|--------|-----|------|
-| Repetition-code Monte-Carlo QEC sim | POST | `/gateway/qec/simulate` | Yes |
-| Decode single syndrome (deterministic) | POST | `/gateway/qec/decode-syndrome` | Yes |
+| QEC Monte-Carlo + real decoders | POST | `/gateway/qec/simulate` | Yes |
+| Decode single syndrome (real decoder) | POST | `/gateway/qec/decode-syndrome` | Yes |
 | BB qLDPC analytic threshold estimate | POST | `/gateway/qec/bb-decoder` | Yes |
 
 ### QEC Simulate Request Fields

@@ -5,7 +5,7 @@
 # certainty: high|medium|low · assurance: asserted|reviewed|validated|pending
 # evidence.kind: code|test|paper|doi (code/test refs are repo paths, checked)
 version: 1
-updated: 2026-09-25
+updated: 2026-12-07
 claims:
   - id: auth-fails-closed-without-gateway-key
     claim: "In any environment that is not explicitly development/dev/local/test, an empty GATEWAY_API_KEY makes every non-public route answer 503 auth_not_configured; the gateway never runs open by accident."
@@ -45,14 +45,17 @@ claims:
       - {kind: code, ref: "gateway_agent/device_interface.py::LocalSimulator"}
       - {kind: test, ref: "tests/test_device_interface.py::test_execute_bell_circuit"}
       - {kind: test, ref: "tests/test_device_interface.py::test_execute_metadata_has_evidence_hash"}
-  - id: qec-simulate-is-seeded-monte-carlo-repetition-code
-    claim: "/gateway/qec/simulate runs a real seeded Monte-Carlo decoder for a distance-d REPETITION code (method=monte_carlo_repetition_code_seeded); it is not a surface-code or BP-OSD simulation."
+  - id: qec-endpoints-run-real-decoders
+    claim: "/gateway/qec/simulate and /gateway/qec/decode-syndrome run real decoders (PyMatching MWPM, Union-Find with growth/merge/peeling, d=3 lookup table) on rotated surface (d=3/5/7) and repetition codes under code-capacity, phenomenological and Stim circuit-level noise (model=monte-carlo-decoder, is_measurement=false). The engine is a byte-identical copy of Q-Bridge_Backend app/qec_engine pinned by MANIFEST.sha256. Unsupported combinations (color code, lookup at d>3, old noise labels) answer 422."
     certainty: high
     assurance: validated
+    note: "Code and tests only; the service stays at desired=0 until the owner restarts it. Full validation suite: Q-Bridge_Backend tests/test_qec_engine_validation.py."
     evidence:
-      - {kind: code, ref: "gateway_agent/server.py::_qec_monte_carlo"}
-      - {kind: test, ref: "tests/test_server.py::test_qec_simulate_basic"}
-      - {kind: test, ref: "tests/test_server.py::test_qec_simulate_union_find_decoder"}
+      - {kind: code, ref: "gateway_agent/server.py::_qec_simulate_payload"}
+      - {kind: code, ref: "gateway_agent/qec_engine/decoders.py"}
+      - {kind: test, ref: "tests/test_qec_engine_gateway.py"}
+      - {kind: test, ref: "tests/test_server.py::test_qec_simulate_runs_a_real_decoder"}
+      - {kind: test, ref: "tests/test_server.py::test_decode_syndrome_corrections_match_errors"}
   - id: bb-decoder-is-analytic-threshold-estimate
     claim: "/gateway/qec/bb-decoder returns a deterministic analytic threshold estimate (method=analytic_threshold_estimate) labelled as such in notes; no BP-OSD Monte-Carlo BB decoding runs and no 'verified' logical error rate is claimed."
     certainty: high

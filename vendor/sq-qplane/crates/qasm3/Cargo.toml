@@ -1,0 +1,13 @@
+[package]
+name = "qasm3"
+description = "OpenQASM 3 front-end subset -> sq-qplane IR, with line/column diagnostics"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ir.workspace = true
+
+[dev-dependencies]
+statevector.workspace = true

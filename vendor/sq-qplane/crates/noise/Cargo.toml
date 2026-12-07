@@ -1,0 +1,10 @@
+[package]
+name = "noise"
+description = "Circuit-level Pauli noise channels and noise-model insertion"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ir.workspace = true

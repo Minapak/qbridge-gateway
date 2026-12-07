@@ -1,3 +1,24 @@
+## v1.6.5 — 2026-12-07 — QEC endpoints run the real decoder engine (same code as bridge-service 10.4.2); sq-qplane Rust UF built into the image (code only; ECS service still desired=0)
+
+- **QEC heuristics removed** (`gateway_agent/server.py`): `_qec_seed`, `_qec_monte_carlo` (hash seed + formula-shaped Monte-Carlo on a 1-D
+  repetition chain) and the weighted-sum syndrome decode are gone, together with their `hashlib`/`numpy` imports.
+- **`gateway_agent/qec_engine/`** (new, engine 1.0.0): byte-identical copy of Q-Bridge_Backend `app/qec_engine/`, pinned by
+  `MANIFEST.sha256` and a test. Repetition (d 3–11) and rotated surface (d 3/5/7) codes; code-capacity, phenomenological and
+  circuit-level (Stim) noise; PyMatching MWPM, Python Union-Find, exact d=3 lookup; seeded, Wilson 95 % interval, work cap
+  (`QEC_MAX_WORK`).
+- `/gateway/qec/simulate` and `/gateway/qec/decode-syndrome` call the engine in `asyncio.to_thread` and return the same fields as
+  bridge-service 10.4.2 plus `delegated` and `server`. Invalid requests (colour code, lookup at d=7, legacy noise labels) → **422**.
+  `/gateway/qec/bb-decoder` is unchanged (analytic threshold estimate, not a decoder run).
+- **Dependencies / image**: `stim>=1.14,<2` and `pymatching>=2.2,<3` in `pyproject.toml` (+ package data for the engine's snapshot and
+  manifest) and `requirements.txt`; Dockerfile adds a wheel stage (source build on linux/arm64) and an `sq-qplane` stage that compiles
+  the vendored Rust extension (`vendor/sq-qplane/`, `VENDOR_MANIFEST.sha256`). `QBRIDGE_UF_BACKEND=rust` switches the UF core to
+  sq-qplane; the default stays `python`. `.dockerignore` adds `**/__pycache__`, `**/*.pyc`, `.git.damaged-*`, `**/target`.
+- **Tests**: `tests/test_server.py` QEC tests rewritten (real correction positions, colour 422, lookup d=7 422, circuit-level);
+  new `tests/test_qec_engine_gateway.py`, `tests/test_qec_uf_rust_core_gateway.py` (7, Rust UF), `tests/test_sq_qplane_vendor_manifest.py`.
+  Version asserts → 1.6.5. Full suite: see TEST_GUIDE.md (v1.6.5).
+- **Not deployed / not restarted**: the ECS service stays at desiredCount 0 (restart needs the owner's decision). Deploy prerequisite
+  unchanged: `GATEWAY_API_KEY` + `ENVIRONMENT=production` in the task definition before scaling up.
+
 ## v1.6.4 — 2026-11-24 — Q-Logos proxy works in the Docker image, rate limit behind the ALB, CI lint green (code only; ECS service still desired=0)
 
 - **Q-Logos proxy in the shipped image:** `httpx>=0.25` is now a runtime dependency (`pyproject.toml`

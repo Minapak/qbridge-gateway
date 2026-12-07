@@ -1,0 +1,20 @@
+[package]
+name = "sqp-cli"
+description = "sq-qplane command line: circuit generation, sampling, DEM, UF decoding, benches and memory measurement"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "sqp"
+path = "src/main.rs"
+
+[dependencies]
+ir.workspace = true
+noise.workspace = true
+stabilizer.workspace = true
+statevector.workspace = true
+uf-decoder.workspace = true
+qec.workspace = true
+qasm3.workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "sq_qplane_wasm"
+description = "sq-qplane compiled to WebAssembly: plain C-ABI exports, no wasm-bindgen (same pattern as SwiftQuantumIDE_Web/wasm/sq_turbo)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "sq_qplane_wasm"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+ir.workspace = true
+noise.workspace = true
+stabilizer.workspace = true
+statevector.workspace = true
+uf-decoder.workspace = true
+qec.workspace = true
+qasm3.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "statevector"
+description = "Dense state-vector simulator (<= 25 qubits), little-endian like Qiskit"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ir.workspace = true
+noise.workspace = true

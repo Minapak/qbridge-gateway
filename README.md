@@ -12,10 +12,20 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 - Built-in `LocalSimulator` for testing and development
 - JSON/YAML configuration with `${ENV_VAR}` placeholder resolution
 - CLI tool for server management, status checking, and cloud registration
-- Docker support for containerized deployment (an AWS ECS Fargate service exists but is stopped at desiredCount 0; its task def `qbridge-gateway:6` carries v1.6.0, and v1.6.1–1.6.4 are code only)
+- Docker support for containerized deployment (an AWS ECS Fargate service exists but is stopped at desiredCount 0; its task def `qbridge-gateway:6` carries v1.6.0, and v1.6.1–1.6.5 are code only)
 - Bearer-token auth (one shared `GATEWAY_API_KEY`; no user accounts, no database) + sliding-window rate limiting + restricted CORS
 
 ---
+
+## Recent Session Changes (v1.6.5, 2026-12-07 — real QEC decoders, code only)
+
+> **v1.6.5 (2026-12-07, code only — service still desired=0, not restarted).** `/gateway/qec/simulate` and
+> `/gateway/qec/decode-syndrome` now run `gateway_agent/qec_engine/` — a byte-identical copy of bridge-service 10.4.2's engine
+> (`MANIFEST.sha256`): Monte-Carlo error sampling on repetition (d 3–11) or rotated surface (d 3/5/7) codes under
+> code-capacity / phenomenological / circuit-level (Stim) noise, decoded by PyMatching MWPM, a Python Union-Find or an exact d=3
+> lookup table. The old hash-seeded repetition-chain heuristic is deleted. Unsupported requests → 422. The image also builds the
+> vendored sq-qplane Rust extension (`QBRIDGE_UF_BACKEND=rust`, opt-in; default `python`). `/gateway/qec/bb-decoder` is still an
+> analytic estimate. `/health` reports `1.6.5`. Results are simulations, not hardware measurements.
 
 ## Recent Session Changes (v1.6.4, 2026-11-24 — httpx runtime dep, rate limit behind the ALB, CI lint, code only)
 
@@ -70,7 +80,7 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 
 - **Real numpy statevector simulator** (not a mock). `LocalSimulator` builds the exact complex statevector from real gate unitaries (H/X/Y/Z/S/T/RX/RY/RZ, CX/CZ/SWAP/CCX) and samples Born-rule outcomes with a **seeded** numpy RNG (same circuit + shots → identical counts). Capped at **20 qubits**. Unsupported gates raise an error — no fabricated output. A Bell circuit yields a reproducible ~50/50 over `{00, 11}`.
 - **`/gateway/transpile`** is now a real basis-decomposition pass (SWAP→3×CX etc.) with real gate-count / depth analysis (was a no-op).
-- **QEC is real**: `/gateway/qec/simulate` + `/gateway/qec/decode-syndrome` run a seeded distance-d repetition-code Monte-Carlo (inject X errors → parity-check syndromes → MWPM/union-find/lookup decode → empirical logical error rate). All `random.*` removed.
+- *(Superseded in v1.6.5 by the shared real-decoder engine.)* **QEC is real**: `/gateway/qec/simulate` + `/gateway/qec/decode-syndrome` run a seeded distance-d repetition-code Monte-Carlo (inject X errors → parity-check syndromes → MWPM/union-find/lookup decode → empirical logical error rate). All `random.*` removed.
 - **`/gateway/qec/bb-decoder`** is an honest, deterministic **analytic** qLDPC threshold estimate for the 4 BB families — `method = analytic_threshold_estimate`, with a `notes` field stating it is **NOT** a full BP-OSD Monte-Carlo.
 - **numpy>=1.24** added as a hard dependency. **221 tests passing.**
 - Deployed as ECS task def `qbridge-gateway:4` (ARM64) on `qbridge-api.swiftquantum.tech`.
@@ -181,8 +191,8 @@ The Gateway Agent exposes 13 REST API endpoints under the `/gateway/` prefix:
 | `/gateway/job/{job_id}/cancel` | POST | Returns `cancelled: true` for a known job id (404 otherwise). Execution is synchronous, so the job has already finished and nothing is actually stopped |
 | `/gateway/providers` | GET | List provider information (type, technology, backends) |
 | `/gateway/message` | POST | Handle generic gateway protocol messages |
-| `/gateway/qec/simulate` | POST | Real seeded repetition-code Monte-Carlo (MWPM/Union-Find/Lookup decoders) |
-| `/gateway/qec/decode-syndrome` | POST | Deterministic single-syndrome decode |
+| `/gateway/qec/simulate` | POST | Monte-Carlo + real decoders (PyMatching MWPM / Union-Find / d=3 lookup) on repetition and surface codes — shared engine with bridge-service (v1.6.5) |
+| `/gateway/qec/decode-syndrome` | POST | Decodes one syndrome grid with a real decoder ((d+1)×(d+1) surface layout) (v1.6.5) |
 | `/gateway/qec/bb-decoder` | POST | Honest analytic BB qLDPC threshold estimate (4 families: bb_72_12_6, bb_90_8_10, bb_144_12_12, bb_288_12_18; not a full BP-OSD sim) |
 | `/gateway/qlogos/{path:path}` | ANY | Q-Logos backend pass-through proxy (GET/POST/PUT/PATCH/DELETE) |
 
@@ -323,7 +333,9 @@ qbridge-gateway register --url API_URL [--token TOKEN] [--config PATH]
 | uvicorn | >=0.24.0 | ASGI server |
 | pydantic | >=2.0.0 | Request/response validation |
 | pyyaml | >=6.0 | YAML configuration parsing |
-| numpy | >=1.24.0 | Statevector simulator + QEC Monte-Carlo (real compute) |
+| numpy | >=1.24.0 | Statevector simulator + QEC engine |
+| stim | >=1.14,<2 | QEC circuit-level noise (memory circuit + detector error model) (v1.6.5) |
+| pymatching | >=2.2,<3 | QEC MWPM decoder (v1.6.5) |
 | httpx | >=0.25 | Q-Logos proxy upstream client (runtime dependency since v1.6.4) |
 
 **Python:** >=3.10
@@ -332,7 +344,7 @@ qbridge-gateway register --url API_URL [--token TOKEN] [--config PATH]
 
 ## Production Deployment (AWS ECS Fargate)
 
-The gateway has an **AWS ECS Fargate** service, currently **stopped (desiredCount 0)**; its task def `qbridge-gateway:6` carries the v1.6.0 build deployed 2026-07-12. v1.6.1–1.6.4 (2026-09-23 → 2026-11-24) are committed but not deployed. Deploy path: local `docker buildx` (linux/arm64) → ECR → new task def revision → `aws ecs update-service` (see `OPS.md`); GitHub Actions is not the deploy path (CI only, and Actions is currently billing-blocked).
+The gateway has an **AWS ECS Fargate** service, currently **stopped (desiredCount 0)**; its task def `qbridge-gateway:6` carries the v1.6.0 build deployed 2026-07-12. v1.6.1–1.6.4 (2026-09-23 → 2026-11-24) are committed but not deployed; v1.6.5 (2026-12-07) is in the working tree, not committed or deployed. Deploy path: local `docker buildx` (linux/arm64) → ECR → new task def revision → `aws ecs update-service` (see `OPS.md`); GitHub Actions is not the deploy path (CI only, and Actions is currently billing-blocked).
 
 - **Region / account**: ap-northeast-2 / 470485006174
 - **Cluster**: `swiftquantum-production-cluster`

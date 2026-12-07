@@ -19,3 +19,12 @@ venv/
 htmlcov/
 *.log
 tests/
+
+# sq-qplane build output never enters the context (the image compiles vendor/sq-qplane itself)
+**/target
+
+# Bytecode caches and broken-git backups are never needed in the image; on this
+# iCloud-synced tree some are dataless placeholders that stall context upload.
+**/__pycache__
+**/*.pyc
+.git.damaged-*

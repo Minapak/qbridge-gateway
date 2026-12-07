@@ -155,7 +155,7 @@ ecosystem node #2). See `MONITORING.md` for signals and
 | Region / Account | `ap-northeast-2` / `470485006174` |
 | Cluster | `swiftquantum-production-cluster` |
 | Service | `qbridge-gateway-service` |
-| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1–1.6.4 not deployed |
+| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1–1.6.4 not deployed; v1.6.5 (2026-12-07, real QEC decoders) in the working tree, not committed or deployed |
 | ECR repo | `swiftquantum/qbridge-gateway` |
 | Host | `qbridge-api.swiftquantum.tech` |
 | ALB / TG | `sq-unified-alb` (shared SPOF) / `uni-qbridge-gw-tg` :8090 |
@@ -181,9 +181,9 @@ for the Q-Bridge backend's BB/QEC work (bridge-service reaches it via
 
 ## Versioning note (read before reasoning about "current version")
 
-Current code version is **1.6.4** (2026-11-24, not deployed; the stopped service's task def `:6` runs 1.6.0) and is consistent across `pyproject.toml`,
+Current code version is **1.6.5** (2026-12-07, working tree, not deployed; the stopped service's task def `:6` runs 1.6.0) and is consistent across `pyproject.toml`,
 `gateway_agent/__init__.py`, the FastAPI app `version=`, and the REST
-`/gateway/health` payload (`"version": "1.6.4"`). A few stale strings remain:
+`/gateway/health` payload (`"version": "1.6.5"`). A few stale strings remain:
 - The CLI start banner (`gateway_agent/cli.py`) still prints
   `Q-Bridge Gateway Agent v1.3.0` — cosmetic only.
 - `qbridge_gateway.egg-info` and the staged `dist/` wheels still say **1.3.0**
@@ -191,7 +191,7 @@ Current code version is **1.6.4** (2026-11-24, not deployed; the stopped service
 - The `/gateway/message` `HEALTH_CHECK` reply helper
   (`protocol.py::create_health_response`) returns a hardcoded `"version":
   "1.0.0"` — this is only on the protocol-message path, not the REST
-  `/gateway/health` endpoint (which returns the package version, `1.6.4` in code).
+  `/gateway/health` endpoint (which returns the package version, `1.6.5` in code).
 
 `CHANGELOG.md` / `DEPLOYMENT_LOG.md` record the **v1.6.0 deploy (2026-07-12,
 ECS `qbridge-gateway:6`, commit `86892c8`)** as the latest release running in

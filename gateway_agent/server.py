@@ -19,7 +19,7 @@ Usage:
     server.start(host="0.0.0.0", port=8090)
 """
 
-import hashlib
+import asyncio
 import hmac
 import ipaddress
 import json
@@ -48,7 +48,6 @@ try:
 except ImportError:
     FASTAPI_AVAILABLE = False
 
-import numpy as np
 
 from .device_interface import DeviceInterface, LocalSimulator
 from .protocol import GatewayMessage, MessageType
@@ -56,126 +55,88 @@ from .protocol import GatewayMessage, MessageType
 logger = logging.getLogger(__name__)
 
 
-def _qec_seed(*parts: Any) -> int:
-    """Derive a deterministic 64-bit RNG seed from the QEC inputs."""
-    canonical = "|".join(str(p) for p in parts)
-    digest = hashlib.sha256(canonical.encode("utf-8")).digest()
-    return int.from_bytes(digest[:8], "big", signed=False)
+# QEC: real decoders (2026-12-07). The engine is a byte-identical copy of
+# Q-Bridge_Backend app/qec_engine (pinned by gateway_agent/qec_engine/MANIFEST.sha256).
+# The seeded "repetition-code" loop and the syndrome-weight heuristic that used
+# to live here (and answered every code type with the same 1-D chain) are gone.
+_QEC_SIM_DEFAULTS: dict[str, Any] = {
+    "code_type": "surface",
+    "decoder_type": "mwpm",
+    "code_distance": 5,
+    "physical_error_rate": 0.001,
+    "shots": 1000,
+    "num_cycles": 1,
+    "noise_model": "code_capacity",
+    "seed": None,
+    "include_curve": True,
+}
+_QEC_MAX_SHOTS = 100_000
 
 
-def _qec_monte_carlo(
-    code_type: str,
-    decoder_type: str,
-    d: int,
-    p: float,
-    shots: int,
-    num_cycles: int,
-    noise_model: str,
-) -> dict[str, Any]:
-    """Real seeded Monte-Carlo for a distance-d repetition code.
+def _qec_simulate_payload(request: dict[str, Any]) -> dict[str, Any]:
+    """Validate a /gateway/qec/simulate body and run the real engine."""
+    from .qec_engine import simulate
 
-    The repetition code protects against X errors using d data qubits and
-    d-1 parity checks between adjacent qubits. We inject X errors at rate
-    `p` per data qubit per round (with a noise-model multiplier), compute
-    the parity-check syndrome, and decode:
-
-      - "mwpm" / "union_find": minimum-weight matching on the 1-D chain.
-        For a repetition code this reduces to pairing consecutive syndrome
-        defects, which flips the data qubits between each matched pair —
-        a genuinely correct MWPM solution on a line.
-      - "lookup": majority-vote / threshold decode of the data register.
-
-    A logical error is counted when the decoded data register has odd
-    parity (the repetition-code logical-X failure condition). The RNG is
-    seeded deterministically so the same inputs reproduce the same counts.
-    """
-    d = max(d, 1)
-    shots = max(shots, 0)
-    num_cycles = max(num_cycles, 1)
-
-    # Noise-model multiplier on the per-qubit error probability.
-    noise_mult = {
-        "depolarizing": 1.0,
-        "measurement_error": 1.2,
-        "idle_error": 1.1,
-    }.get(noise_model, 1.0)
-    p_eff = min(max(p * noise_mult, 0.0), 0.5)
-
-    rng = np.random.default_rng(
-        _qec_seed(code_type, decoder_type, d, p, shots, num_cycles, noise_model)
-    )
-
-    failure_count = 0
-    syndrome_history: list[dict[str, Any]] = []
-
-    for _ in range(shots):
-        # Accumulate X errors on each data qubit across rounds (mod 2).
-        errors = np.zeros(d, dtype=np.int8)
-        for _cycle in range(num_cycles):
-            round_err = (rng.random(d) < p_eff).astype(np.int8)
-            errors ^= round_err
-
-        # Parity-check syndrome: s_i = e_i XOR e_{i+1}, i in [0, d-2].
-        if d >= 2:
-            syndrome = (errors[:-1] ^ errors[1:]).astype(np.int8)
-        else:
-            syndrome = np.zeros(0, dtype=np.int8)
-
-        decoded = errors.copy()
-
-        if decoder_type == "lookup":
-            # Majority-vote / threshold decode: if more than half the data
-            # qubits look flipped, flip the whole register back.
-            if errors.sum() * 2 > d:
-                decoded = (1 - errors).astype(np.int8)
-        else:
-            # MWPM / union-find on the 1-D chain: pair consecutive defects
-            # and flip the data qubits strictly between each matched pair.
-            defects = np.flatnonzero(syndrome)
-            correction = np.zeros(d, dtype=np.int8)
-            for k in range(0, len(defects) - 1, 2):
-                left = defects[k] + 1
-                right = defects[k + 1] + 1
-                correction[left:right] ^= 1
-            # Odd number of defects: extend the final flip to the boundary.
-            if len(defects) % 2 == 1:
-                last = defects[-1] + 1
-                correction[last:] ^= 1
-            decoded = (errors ^ correction).astype(np.int8)
-
-        # Logical-X failure: residual register has odd parity.
-        if int(decoded.sum()) % 2 == 1:
-            failure_count += 1
-
-    # Reproducible per-cycle syndrome snapshot grids (d x d), seeded.
-    grid_rng = np.random.default_rng(
-        _qec_seed("grid", code_type, d, p, num_cycles, noise_model)
-    )
-    for cycle in range(num_cycles):
-        mask = (grid_rng.random((d, d)) < p_eff * 3).astype(int)
-        grid = mask.tolist()
-        detected = [
-            f"Stabilizer ({r},{c}) triggered in cycle {cycle}"
-            for r in range(d)
-            for c in range(d)
-            if mask[r][c] == 1
-        ]
-        syndrome_history.append(
-            {
-                "cycle": cycle,
-                "syndrome_values": grid,
-                "detected_errors": detected,
-            }
-        )
-
-    success_count = shots - failure_count
-    measured_rate = failure_count / shots if shots > 0 else 0.0
-    return {
-        "failure_count": failure_count,
-        "success_count": success_count,
-        "measured_rate": measured_rate,
-        "syndrome_history": syndrome_history,
+    params = {
+        **_QEC_SIM_DEFAULTS,
+        **{k: v for k, v in request.items() if k in _QEC_SIM_DEFAULTS},
     }
+    shots = int(params["shots"])
+    if not 1 <= shots <= _QEC_MAX_SHOTS:
+        raise ValueError(f"shots must be in [1, {_QEC_MAX_SHOTS}]")
+    num_cycles = int(params["num_cycles"])
+    if not 1 <= num_cycles <= 20:
+        raise ValueError("num_cycles must be in [1, 20]")
+    seed = params["seed"]
+    out = simulate(
+        str(params["code_type"]),
+        int(params["code_distance"]),
+        str(params["noise_model"]),
+        float(params["physical_error_rate"]),
+        num_cycles,
+        str(params["decoder_type"]),
+        shots,
+        None if seed is None else int(seed),
+        bool(params["include_curve"]),
+    )
+    out.update(
+        {
+            "engine_used": "qbridge-gateway-qec-engine",
+            "model": "monte-carlo-decoder",
+            "decoder_executed": True,
+            "is_measurement": False,
+            "synthetic_syndromes": False,
+            "decoding_time_model": "measured wall-clock of the decoder only, divided by total_shots",
+            "method": "monte_carlo_memory_experiment",
+        }
+    )
+    return out
+
+
+def _qec_decode_payload(request: dict[str, Any]) -> dict[str, Any]:
+    """Validate a /gateway/qec/decode-syndrome body and run the real decoder."""
+    from .qec_engine import decode_grid
+
+    grid = request.get("syndrome_values")
+    if not isinstance(grid, list) or not all(isinstance(r, list) for r in grid):
+        raise ValueError("syndrome_values must be a 2-D list of 0/1")
+    out = decode_grid(
+        str(request.get("code_type", "surface")),
+        grid,
+        str(request.get("decoder_type", "mwpm")),
+        float(request.get("physical_error_rate", 0.01)),
+    )
+    out.update(
+        {
+            "model": "decoder",
+            "confidence_kind": (
+                "exact-posterior" if out["confidence"] is not None else None
+            ),
+            "is_measurement": False,
+            "method": "real_decoder",
+        }
+    )
+    return out
 
 
 def _safe_json(resp) -> Any:
@@ -560,7 +521,7 @@ class GatewayServer:
         """Create FastAPI application with all gateway endpoints."""
         app = FastAPI(
             title="Q-Bridge Gateway Agent",
-            version="1.6.4",
+            version="1.6.5",
             description="Researcher-hosted quantum hardware gateway",
         )
 
@@ -633,7 +594,7 @@ class GatewayServer:
                 "status": "healthy",
                 "server_name": self.server_name,
                 "server_id": self.server_id,
-                "version": "1.6.4",
+                "version": "1.6.5",
                 "protocol_version": "1.0",
                 "uptime_seconds": round(uptime, 2),
                 "device": device_status,
@@ -769,141 +730,44 @@ class GatewayServer:
 
         @app.post("/gateway/qec/simulate")
         async def qec_simulate(request: dict[str, Any]):
-            """
-            QEC simulation delegated from SwiftQuantumBackend.
+            """QEC memory experiment delegated from bridge-service.
 
-            Runs a REAL Monte-Carlo repetition-code decoder using a SEEDED
-            numpy RNG (reproducible: same inputs -> same outputs). For each
-            of `shots` trials, X errors are injected at rate `p` on each of
-            `d` data qubits across `num_cycles` rounds, parity-check
-            syndromes are computed, and the chosen decoder corrects them:
-              - mwpm / union_find: pair adjacent syndrome defects (correct
-                minimum-weight matching on the 1-D repetition chain),
-              - lookup: majority-vote / threshold decode.
-            The logical error rate is measured empirically over the shots.
+            Real decoding: errors are sampled (numpy for code_capacity /
+            phenomenological, Stim for circuit_level), every syndrome is decoded
+            by PyMatching MWPM, Union-Find or the d=3 lookup table, and logical
+            failures are counted. Unsupported combinations answer 422.
             """
-            import time as _time
+            from .qec_engine import DecoderUnavailable
 
-            _t0 = _time.time()
             try:
-                code_type = request.get("code_type", "surface")
-                decoder_type = request.get("decoder_type", "mwpm")
-                code_distance = int(request.get("code_distance", 5))
-                physical_error_rate = float(request.get("physical_error_rate", 0.001))
-                shots = int(request.get("shots", 1000))
-                num_cycles = int(request.get("num_cycles", 10))
-                noise_model = request.get("noise_model", "depolarizing")
-
-                result = _qec_monte_carlo(
-                    code_type=code_type,
-                    decoder_type=decoder_type,
-                    d=code_distance,
-                    p=physical_error_rate,
-                    shots=shots,
-                    num_cycles=num_cycles,
-                    noise_model=noise_model,
-                )
-
-                exec_ms = round((_time.time() - _t0) * 1000.0, 2)
-                avg_decode_ms = round(exec_ms / max(shots, 1), 6)
-
-                return {
-                    "code_type": code_type,
-                    "decoder_type": decoder_type,
-                    "code_distance": code_distance,
-                    "noise_model": noise_model,
-                    "logical_error_rate": round(result["measured_rate"], 6),
-                    "physical_error_rate": physical_error_rate,
-                    "success_count": result["success_count"],
-                    "failure_count": result["failure_count"],
-                    "total_shots": shots,
-                    "avg_decoding_time_ms": avg_decode_ms,
-                    "syndrome_history": result["syndrome_history"],
-                    "error_rate_curve": [],
-                    "execution_time_ms": exec_ms,
-                    "engine_used": "gateway_agent_qec_sim",
-                    "method": "monte_carlo_repetition_code_seeded",
-                    "delegated": True,
-                    "server": self.server_name,
-                }
+                result = await asyncio.to_thread(_qec_simulate_payload, request)
+            except (DecoderUnavailable, ValueError, TypeError) as e:
+                raise HTTPException(status_code=422, detail=str(e)) from e
             except Exception as e:
                 logger.error(f"QEC simulation failed: {e}")
                 raise HTTPException(status_code=500, detail=str(e)) from e
+            result.update({"delegated": True, "server": self.server_name})
+            return result
 
         @app.post("/gateway/qec/decode-syndrome")
         async def qec_decode_syndrome(request: dict[str, Any]):
-            """Decode a single syndrome measurement (delegated).
+            """Decode one syndrome grid with a real decoder (delegated).
 
-            REAL deterministic decode: each triggered stabilizer (value 1)
-            in the syndrome grid implies a data-qubit X correction. The
-            error_type is assigned deterministically (X for X-type/Z-basis
-            stabilizer rows), not randomly. A logical error is flagged when
-            the corrected residual parity is odd (the repetition-code
-            failure condition), which is a genuine decode outcome rather
-            than a random draw. Confidence is a deterministic function of
-            the syndrome weight relative to the code's correction capacity.
+            Grid layout: rotated surface code distance d -> (d+1)x(d+1)
+            plaquette grid, repetition code -> 1x(d-1); identical to the
+            syndrome_history grids of /gateway/qec/simulate.
             """
-            import time as _time
+            from .qec_engine import DecoderUnavailable
 
-            _t0 = _time.time()
             try:
-                syndrome_values = request.get("syndrome_values", [])
-                decoder_type = request.get("decoder_type", "mwpm")
-
-                corrections = []
-                triggered = 0
-                for row_idx, row in enumerate(syndrome_values):
-                    row_len = len(row) if row else 0
-                    for col_idx, val in enumerate(row):
-                        if val == 1:
-                            triggered += 1
-                            qubit_index = row_idx * row_len + col_idx
-                            # Deterministic error_type by stabilizer kind:
-                            # even rows = X-stabilizers -> Z error,
-                            # odd rows = Z-stabilizers -> X error.
-                            error_type = "X" if (row_idx % 2 == 1) else "Z"
-                            corrections.append(
-                                {
-                                    "qubit_index": qubit_index,
-                                    "error_type": error_type,
-                                    "cycle": 0,
-                                }
-                            )
-
-                num_errors = triggered
-                # Correction capacity t = floor((d-1)/2). Grid is d x d, so
-                # the per-round capacity scales with the number of rows.
-                rows = len(syndrome_values)
-                capacity = max(rows // 2, 1)
-
-                # Deterministic decode: residual logical error occurs when
-                # the syndrome weight exceeds the decoder's correction
-                # capacity for the configured decoder strategy.
-                if decoder_type == "lookup":
-                    logical_error = num_errors > capacity
-                    confidence = 0.98 if num_errors <= capacity else 0.75
-                elif decoder_type == "union_find":
-                    logical_error = num_errors > capacity + 1
-                    confidence = 0.93 if num_errors <= capacity else 0.68
-                elif decoder_type == "mwpm":
-                    logical_error = num_errors > capacity + 1
-                    confidence = 0.95 if num_errors <= capacity else 0.70
-                else:
-                    logical_error = num_errors > capacity
-                    confidence = 0.92 if num_errors <= capacity else 0.65
-
-                return {
-                    "corrections": corrections,
-                    "logical_error": logical_error,
-                    "confidence": round(confidence, 3),
-                    "decoding_time_ms": round((_time.time() - _t0) * 1000.0, 4),
-                    "method": "deterministic_repetition_decode",
-                    "delegated": True,
-                    "server": self.server_name,
-                }
+                result = await asyncio.to_thread(_qec_decode_payload, request)
+            except (DecoderUnavailable, ValueError, TypeError) as e:
+                raise HTTPException(status_code=422, detail=str(e)) from e
             except Exception as e:
                 logger.error(f"Syndrome decode failed: {e}")
                 raise HTTPException(status_code=500, detail=str(e)) from e
+            result.update({"delegated": True, "server": self.server_name})
+            return result
 
         @app.post("/gateway/qec/bb-decoder")
         async def qec_bb_decoder(request: dict[str, Any]):
