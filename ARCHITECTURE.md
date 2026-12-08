@@ -151,7 +151,7 @@ qbridge-api.swiftquantum.tech ──▶ sq-unified-alb (listener rule priority 2
                                        ▼  uni-qbridge-gw-tg (port 8090, hc /gateway/health)
                                   ECS service qbridge-gateway-service
                                   (cluster swiftquantum-production-cluster)
-                                  task def qbridge-gateway:6 · ARM64 256 CPU / 512 MB · desired 0
+                                  task def qbridge-gateway:6 · ARM64 256 CPU / 512 MB · service MISSING (2026-12-08 check)
                                        │  image: ECR swiftquantum/qbridge-gateway
                                        ▼
                                   CloudWatch /ecs/qbridge-gateway (30d)

@@ -19,7 +19,7 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 
 ## Recent Session Changes (v1.6.5, 2026-12-07 — real QEC decoders, code only)
 
-> **v1.6.5 (2026-12-07, code only — service still desired=0, not restarted).** `/gateway/qec/simulate` and
+> **v1.6.5 (2026-12-07, code only — not deployed; as of 2026-12-08 `aws ecs describe-services` returns MISSING for `qbridge-gateway-service`, so the ECS service no longer exists (TD family `qbridge-gateway:1–6` remains). Restarting means creating a new service).** `/gateway/qec/simulate` and
 > `/gateway/qec/decode-syndrome` now run `gateway_agent/qec_engine/` — a byte-identical copy of bridge-service 10.4.2's engine
 > (`MANIFEST.sha256`): Monte-Carlo error sampling on repetition (d 3–11) or rotated surface (d 3/5/7) codes under
 > code-capacity / phenomenological / circuit-level (Stim) noise, decoded by PyMatching MWPM, a Python Union-Find or an exact d=3
