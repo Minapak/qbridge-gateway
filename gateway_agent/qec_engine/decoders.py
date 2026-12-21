@@ -29,7 +29,6 @@ from __future__ import annotations
 import heapq
 import os
 import time
-from collections import deque
 from collections.abc import Sequence
 
 import numpy as np
@@ -69,14 +68,31 @@ class Decoder:
         if dets.shape[0] == 0:
             return out
         # Identical syndromes decode identically: decode each distinct one once.
-        uniq, inverse = np.unique(dets, axis=0, return_inverse=True)
-        inverse = np.asarray(inverse).reshape(-1)
+        uniq, inverse = unique_rows(dets)
         preds = np.zeros((uniq.shape[0], self.graph.num_observables), dtype=np.uint8)
         for i in range(uniq.shape[0]):
             if uniq[i].any():
                 preds[i] = self.decode(uniq[i])
         out[:] = preds[inverse]
         return out
+
+
+def unique_rows(dets: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Distinct rows of a uint8 matrix and, per row, the index of its distinct row.
+
+    Same pair as ``np.unique(dets, axis=0, return_inverse=True)`` (rows in
+    lexicographic order), but each row is compared as one block of bytes
+    instead of column by column, which is what makes the batch decoders
+    cheap for wide syndromes.
+    """
+    dets = np.ascontiguousarray(dets, dtype=np.uint8)
+    if dets.ndim != 2 or dets.shape[1] == 0:
+        uniq, inverse = np.unique(dets, axis=0, return_inverse=True)
+        return uniq, np.asarray(inverse).reshape(-1)
+    width = dets.shape[1]
+    keys = dets.view(np.dtype((np.void, width))).reshape(-1)
+    _, first, inverse = np.unique(keys, return_index=True, return_inverse=True)
+    return dets[first], np.asarray(inverse).reshape(-1)
 
 
 # ─────────────────────────────── MWPM ────────────────────────────────────────
@@ -159,6 +175,12 @@ class PythonUnionFindCore:
     All boundary edges end on one virtual vertex ``B = num_nodes``. A cluster
     that contains ``B`` is neutral (its parity can be absorbed by the
     boundary); only odd clusters without ``B`` grow.
+
+    State is kept in flat lists indexed by vertex / edge (allocated per call,
+    so the core stays stateless between syndromes); the steps and their order
+    are those of the dict-based version this replaced, which the tests keep as
+    an oracle (``tests/test_qec_uf_core_equivalence.py``: same edge list for
+    every syndrome).
     """
 
     backend = "python"
@@ -175,50 +197,40 @@ class PythonUnionFindCore:
             self.length.append(max(1, int(L)))
             self.adj[int(u)].append(idx)
             self.adj[v2].append(idx)
-
-    # -- union-find primitives (dict-backed, only touched vertices) ----------
-    def _find(self, parent: dict[int, int], x: int) -> int:
-        root = x
-        while parent.get(root, root) != root:
-            root = parent[root]
-        while parent.get(x, x) != root:  # path compression
-            nxt = parent[x]
-            parent[x] = root
-            x = nxt
-        return root
+        # Every round grows at least one edge by one unit, so the total edge
+        # length bounds the number of rounds; exceeding it means a bug.
+        self.max_rounds = sum(self.length) + 1
 
     def decode_edges(self, defects: Sequence[int]) -> list[int]:
         defects = [int(d) for d in defects]
         if not defects:
             return []
+        if min(defects) < 0:
+            # a list would read a negative index from its end
+            raise RuntimeError(
+                "negative defect index: syndrome has no valid correction"
+            )
         B = self.B
-        parent: dict[int, int] = {}
-        size: dict[int, int] = {}
-        parity: dict[int, int] = {}
-        has_b: dict[int, bool] = {}
-        frontier: dict[int, list[int]] = {}  # root -> vertices that may still grow
-        support: dict[int, int] = {}
-        seen = set()
-
-        def make(v: int) -> None:
-            if v not in seen:
-                seen.add(v)
-                size[v] = 1
-                parity[v] = 0
-                has_b[v] = v == B
-                frontier[v] = [v]
+        n1 = self.n + 1
+        adj = self.adj
+        ends = self.ends
+        parent = list(range(n1))
+        size = [1] * n1
+        parity = [0] * n1
+        has_b = [False] * n1
+        has_b[B] = True
+        # root -> vertices that may still grow; None = not touched yet ([root])
+        frontier: list[list[int] | None] = [None] * n1
+        # growth still missing per edge (length - support); 0 = fully grown
+        missing = self.length[:]
+        grown: list[int] = []  # fully-grown edges, in the order they filled up
 
         for d in defects:
-            make(d)
             parity[d] ^= 1
+            frontier[d] = [d]
 
-        def odd(r: int) -> bool:
-            return parity[r] == 1 and not has_b[r]
-
-        active = {r for r in defects if odd(r)}
-        # Every round grows at least one edge by one unit, so the total edge
-        # length bounds the number of rounds; exceeding it means a bug.
-        max_rounds = sum(self.length) + 1
+        active = {r for r in defects if parity[r] == 1 and not has_b[r]}
+        max_rounds = self.max_rounds
         rounds = 0
         while active:
             rounds += 1
@@ -228,52 +240,77 @@ class PythonUnionFindCore:
             # 1) growth: every odd cluster grows each incident edge by one step
             for r in active:
                 keep: list[int] = []
-                for v in frontier[r]:
+                for v in frontier[r]:  # type: ignore[union-attr]
                     grew = False
-                    for e in self.adj[v]:
-                        s = support.get(e, 0)
-                        L = self.length[e]
-                        if s >= L:
+                    for e in adj[v]:
+                        s = missing[e]
+                        if not s:
                             continue
-                        s += 1
-                        support[e] = s
+                        s -= 1
+                        missing[e] = s
                         grew = True
-                        if s >= L:
+                        if not s:
                             fully_grown.append(e)
                     if grew:
                         keep.append(v)
                 frontier[r] = keep
-            # 2) merge along fully-grown edges
+            # 2) merge along fully-grown edges (union by size, path compression)
             for e in fully_grown:
-                u, v = self.ends[e]
-                make(u)
-                make(v)
-                ru, rv = self._find(parent, u), self._find(parent, v)
+                u, v = ends[e]
+                ru = u
+                while parent[ru] != ru:
+                    ru = parent[ru]
+                while parent[u] != ru:
+                    parent[u], u = ru, parent[u]
+                rv = v
+                while parent[rv] != rv:
+                    rv = parent[rv]
+                while parent[v] != rv:
+                    parent[v], v = rv, parent[v]
                 if ru == rv:
                     continue
                 if size[ru] < size[rv]:
                     ru, rv = rv, ru
                 parent[rv] = ru
-                size[ru] += size.pop(rv)
-                parity[ru] ^= parity.pop(rv)
-                has_b[ru] = has_b[ru] or has_b.pop(rv)
-                frontier[ru].extend(frontier.pop(rv))
+                size[ru] += size[rv]
+                parity[ru] ^= parity[rv]
+                has_b[ru] = has_b[ru] or has_b[rv]
+                fu = frontier[ru]
+                if fu is None:
+                    fu = frontier[ru] = [ru]
+                fv = frontier[rv]
+                fu.extend([rv] if fv is None else fv)
+                frontier[rv] = None
+            grown.extend(fully_grown)
             # 3) the odd clusters for the next round
-            active = {self._find(parent, r) for r in active}
-            active = {r for r in active if odd(r)}
+            roots = set()
+            for r in active:
+                root = r
+                while parent[root] != root:
+                    root = parent[root]
+                while parent[r] != root:
+                    parent[r], r = root, parent[r]
+                roots.add(root)
+            active = {r for r in roots if parity[r] == 1 and not has_b[r]}
             if fully_grown == [] and active and all(not frontier[r] for r in active):
                 raise RuntimeError(
                     "odd cluster cannot grow: syndrome has no valid correction"
                 )
-        return self._peel(support, defects)
+        return self._peel(grown, defects)
 
-    def _peel(self, support: dict[int, int], defects: Sequence[int]) -> list[int]:
-        grown = [e for e, s in support.items() if s >= self.length[e]]
+    def _peel(self, grown: Sequence[int], defects: Sequence[int]) -> list[int]:
+        ends = self.ends
         nbrs: dict[int, list[tuple[int, int]]] = {}
         for e in grown:
-            u, v = self.ends[e]
-            nbrs.setdefault(u, []).append((v, e))
-            nbrs.setdefault(v, []).append((u, e))
+            u, v = ends[e]
+            if u in nbrs:
+                nbrs[u].append((v, e))
+            else:
+                nbrs[u] = [(v, e)]
+            if v in nbrs:
+                nbrs[v].append((u, e))
+            else:
+                nbrs[v] = [(u, e)]
         for lst in nbrs.values():
             lst.sort()  # deterministic tree
         marked: set[int] = set()
@@ -287,19 +324,20 @@ class PythonUnionFindCore:
         for root in roots:
             if root in visited:
                 continue
-            # spanning tree (BFS) of this cluster, rooted at B when present
-            order: list[int] = []
+            # spanning tree (BFS) of this cluster, rooted at B when present;
+            # ``order`` is both the queue and the visiting order
+            order: list[int] = [root]
             via: dict[int, tuple[int, int]] = {}
             visited.add(root)
-            dq = deque([root])
-            while dq:
-                x = dq.popleft()
-                order.append(x)
+            i = 0
+            while i < len(order):
+                x = order[i]
+                i += 1
                 for y, e in nbrs.get(x, ()):
                     if y not in visited:
                         visited.add(y)
                         via[y] = (x, e)
-                        dq.append(y)
+                        order.append(y)
             # peel leaves towards the root
             for x in reversed(order[1:]):
                 if x in marked:
@@ -346,10 +384,41 @@ class UnionFindDecoder(Decoder):
             f"union-find ({getattr(self.core, 'backend', core_cls.__name__)}; "
             f"growth+merge+peeling)"
         )
+        # observables flipped by each edge, as a bit mask (bit o = observable o)
+        self._obs_mask = [sum(1 << o for o in set(e.observables)) for e in graph.edges]
 
     def decode_to_edges(self, detectors: np.ndarray) -> list[int]:
         defects = np.flatnonzero(np.asarray(detectors, dtype=np.uint8)).tolist()
         return list(self.core.decode_edges(defects))
+
+    def decode_batch(self, dets: np.ndarray) -> np.ndarray:
+        """Same result as ``Decoder.decode_batch`` (each distinct syndrome is
+        decoded once and its observables are the XOR over the returned edges);
+        the defect lists are taken from the whole batch in one numpy pass and
+        the XOR runs on integer bit masks instead of one array per edge."""
+        dets = np.asarray(dets, dtype=np.uint8)
+        nobs = self.graph.num_observables
+        if dets.shape[0] == 0 or not 0 < nobs <= 62:
+            return super().decode_batch(dets)
+        uniq, inverse = unique_rows(dets)
+        rows, cols = np.nonzero(uniq)
+        bounds = np.searchsorted(rows, np.arange(uniq.shape[0] + 1)).tolist()
+        defects = cols.tolist()
+        obs_mask = self._obs_mask
+        decode_edges = self.core.decode_edges
+        flips = [0] * uniq.shape[0]
+        for i in range(uniq.shape[0]):
+            lo, hi = bounds[i], bounds[i + 1]
+            if lo == hi:
+                continue
+            m = 0
+            for e in decode_edges(defects[lo:hi]):
+                m ^= obs_mask[e]
+            flips[i] = m
+        bits = np.array(flips, dtype=np.int64)[:, None] >> np.arange(
+            nobs, dtype=np.int64
+        )
+        return (bits & 1).astype(np.uint8)[inverse]
 
 
 # ─────────────────────────────── Lookup ──────────────────────────────────────

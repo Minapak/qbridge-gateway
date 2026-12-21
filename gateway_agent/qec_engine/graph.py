@@ -112,24 +112,34 @@ def _merge_parallel(raw: list[Edge]) -> list[Edge]:
     Different observables on the same pair → keep the more likely mechanism
     (the same rule PyMatching applies).
     """
-    by_key: dict[tuple[int, int], Edge] = {}
-    order: list[tuple[int, int]] = []
-    for e in raw:
-        a, b = (e.u, e.v) if e.v == BOUNDARY or e.u < e.v else (e.v, e.u)
+    return _merge_records(
+        (e.u, e.v, e.prob, e.observables, e.qubit, e.layer, e.kind) for e in raw
+    )
+
+
+def _merge_records(records) -> list[Edge]:
+    """``_merge_parallel`` on plain ``(u, v, prob, observables, qubit, layer,
+    kind)`` tuples: the running value of each detector pair is kept in a list
+    and one ``Edge`` is built per pair at the end (a Stim DEM of a d=7, 7-round
+    memory circuit has about 12,000 components for 1,558 edges). The merge
+    rule and the order of the floating-point updates are unchanged."""
+    by_key: dict[tuple[int, int], list] = {}
+    for u, v, prob, observables, qubit, layer, kind in records:
+        a, b = (u, v) if v == BOUNDARY or u < v else (v, u)
         if b == BOUNDARY and a == BOUNDARY:
             continue
         key = (a, b)
-        if key not in by_key:
-            by_key[key] = Edge(a, b, e.prob, e.observables, e.qubit, e.layer, e.kind)
-            order.append(key)
-            continue
-        old = by_key[key]
-        if old.observables == e.observables:
-            p = old.prob * (1 - e.prob) + e.prob * (1 - old.prob)
-            by_key[key] = Edge(a, b, p, old.observables, old.qubit, old.layer, old.kind)
-        elif e.prob > old.prob:
-            by_key[key] = Edge(a, b, e.prob, e.observables, e.qubit, e.layer, e.kind)
-    return [by_key[k] for k in order]
+        old = by_key.get(key)
+        if old is None:
+            by_key[key] = [prob, observables, qubit, layer, kind]
+        elif old[1] == observables:
+            old[0] = old[0] * (1 - prob) + prob * (1 - old[0])
+        elif prob > old[0]:
+            by_key[key] = [prob, observables, qubit, layer, kind]
+    return [
+        Edge(a, b, prob, observables, qubit, layer, kind)
+        for (a, b), (prob, observables, qubit, layer, kind) in by_key.items()
+    ]
 
 
 def _space_edges(
@@ -210,7 +220,7 @@ def graph_from_dem(dem) -> DecodingGraph:
     probability; components that flip only observables are undetectable and
     therefore not part of the graph.
     """
-    raw: list[Edge] = []
+    raw: list[tuple] = []
     for inst in dem.flattened():
         if inst.type != "error":
             continue
@@ -234,13 +244,13 @@ def graph_from_dem(dem) -> DecodingGraph:
                 )
             obs = tuple(sorted({o for o in obs_list if obs_list.count(o) % 2 == 1}))
             v = dets[1] if len(dets) == 2 else BOUNDARY
-            raw.append(Edge(dets[0], v, p, obs, None, None, "dem"))
+            raw.append((dets[0], v, p, obs, None, None, "dem"))
     c = dem.get_detector_coordinates()
     coords = [tuple(c.get(i, ())) for i in range(dem.num_detectors)]
     return DecodingGraph(
         dem.num_detectors,
         dem.num_observables,
-        _merge_parallel(raw),
+        _merge_records(raw),
         detector_coords=coords,
         description="circuit-level (stim DEM)",
     )
