@@ -5,8 +5,10 @@
 Gateway Agent는 다중 양자 하드웨어 프로바이더를 연결하는 게이트웨이 에이전트입니다. 서버, 프로토콜, 디바이스 인터페이스, CLI를 포괄적으로 테스트합니다.
 
 - **Framework**: pytest + pytest-asyncio
-- **Test files**: 9 test modules in `tests/` (plus `conftest.py`)
-- **Test count**: **278 passed** (v1.6.5, run 2026-12-08 on a copy of the working tree in `~/.rea_build/qbridge-gateway`, Python 3.11.14, with `stim`/`pymatching` and the sq-qplane extension installed via `scripts/build_sq_qplane.sh`; same number as the W5 report of 2026-12-07). New: `tests/test_qec_engine_gateway.py` (engine copy == MANIFEST, real decodes), `tests/test_qec_uf_rust_core_gateway.py` (7, Rust UF — needs `sq_qplane`), `tests/test_sq_qplane_vendor_manifest.py`; `tests/test_server.py` QEC tests rewritten (real correction positions, colour 422, lookup d=7 422, circuit-level). Lint on the same copy: `ruff check gateway_agent/` clean, `mypy gateway_agent/ --ignore-missing-imports` clean, `black --check gateway_agent/ tests/` → 2 test files would be reformatted (`tests/test_sq_qplane_vendor_manifest.py`, `tests/test_qec_uf_rust_core_gateway.py`, black 26.12.0) — CI's Code Quality job will flag them until formatted.
+- **Test files**: 15 test modules in `tests/` (plus `conftest.py`)
+- **Test count**: **408 passed** (v1.6.5, 2026-12-22, Python 3.12.12, about 25 s, with `stim`/`pymatching` and the sq-qplane extension installed via `scripts/build_sq_qplane.sh`; without the extension the 7 tests of `tests/test_qec_uf_rust_core_gateway.py` cannot run).
+- **Rules rather than examples**: `INVARIANTS.md` lists every invariant with its method, test and domain. `tests/test_invariants.py` covers access, proxy, messages, simulator and the BB estimate; `tests/test_property_fix_commits.py` holds rules named after the fix commit they come from; `tests/test_qec_uf_core_equivalence.py` compares the union-find core with the earlier dictionary core in `tests/_qec_reference.py`.
+- **Lint** (as in CI): `ruff check gateway_agent/`, `black --check gateway_agent/ tests/`, `mypy gateway_agent/ --ignore-missing-imports`, all clean.
 - Previous: 258 passed (v1.6.4, 2026-11-24).
 
 ---

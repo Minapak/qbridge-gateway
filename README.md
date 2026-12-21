@@ -12,14 +12,14 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 - Built-in `LocalSimulator` for testing and development
 - JSON/YAML configuration with `${ENV_VAR}` placeholder resolution
 - CLI tool for server management, status checking, and cloud registration
-- Docker support for containerized deployment (an AWS ECS Fargate service exists but is stopped at desiredCount 0; its task def `qbridge-gateway:6` carries v1.6.0, and v1.6.1–1.6.5 are code only)
+- Docker support for containerized deployment (not currently deployed: there is no `qbridge-gateway-service` in ECS, checked 2026-12-22; the last task def, `qbridge-gateway:6`, carries v1.6.0, and v1.6.1–1.6.5 are code only)
 - Bearer-token auth (one shared `GATEWAY_API_KEY`; no user accounts, no database) + sliding-window rate limiting + restricted CORS
 
 ---
 
 ## Recent Session Changes (v1.6.5, 2026-12-07 — real QEC decoders, code only)
 
-> **v1.6.5 (2026-12-07, code only — not deployed; as of 2026-12-08 `aws ecs describe-services` returns MISSING for `qbridge-gateway-service`, so the ECS service no longer exists (TD family `qbridge-gateway:1–6` remains). Restarting means creating a new service).** `/gateway/qec/simulate` and
+> **v1.6.5 (2026-12-07, code only — not deployed; the ECS service does not exist, see "Production Deployment").** `/gateway/qec/simulate` and
 > `/gateway/qec/decode-syndrome` now run `gateway_agent/qec_engine/` — a byte-identical copy of bridge-service 10.4.2's engine
 > (`MANIFEST.sha256`): Monte-Carlo error sampling on repetition (d 3–11) or rotated surface (d 3/5/7) codes under
 > code-capacity / phenomenological / circuit-level (Stim) noise, decoded by PyMatching MWPM, a Python Union-Find or an exact d=3
@@ -29,7 +29,7 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 
 ## Recent Session Changes (v1.6.4, 2026-11-24 — httpx runtime dep, rate limit behind the ALB, CI lint, code only)
 
-> **v1.6.4 (2026-11-24, code only — service still desired=0).** `httpx` is now a runtime dependency, so the
+> **v1.6.4 (2026-11-24, code only — not deployed).** `httpx` is now a runtime dependency, so the
 > Q-Logos proxy works in an image built with `pip install .` (before: 503 "httpx not installed"). The rate
 > limiter keys clients by the last `X-Forwarded-For` hop (the one the ALB appends) when the peer is a
 > private/loopback address, and by the peer address otherwise; it forgets idle clients past 10,000 tracked, and
@@ -38,7 +38,7 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 
 ## Recent Session Changes (v1.6.3, 2026-09-25 — claim registry + CI version contract, code only)
 
-> **v1.6.3 (2026-09-25, code only — service still desired=0).** Adds `_marketing/claims.yaml` (9 claims with
+> **v1.6.3 (2026-09-25, code only — not deployed).** Adds `_marketing/claims.yaml` (9 claims with
 > test evidence — what the gateway really computes: seeded numpy statevector sampling, seeded Monte-Carlo
 > *repetition*-code QEC, analytic BB threshold estimate; what it does not do: PQC, forwarding the gateway key,
 > running open without a key) checked by `scripts/claims-check` in CI, plus a CI step asserting `/health`
@@ -49,10 +49,10 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 
 ## Recent Session Changes (v1.6.2, 2026-09-25 — Q-Logos proxy credential separation, code only)
 
-> **v1.6.2 (2026-09-25, code only — deploy queued, service still desired=0).** `/gateway/qlogos/{path}` no
+> **v1.6.2 (2026-09-25, code only — not deployed).** `/gateway/qlogos/{path}` no
 > longer forwards the inbound `Authorization` (gateway API key) to Q-Logos. Send the user's JWT in
 > **`X-Upstream-Authorization: Bearer <jwt>`**; the proxy relays it upstream as `Authorization`.
-> `X-PQC-*` headers are not relayed. Before re-starting the ECS service the task definition must set
+> `X-PQC-*` headers are not relayed. Before creating an ECS service the task definition must set
 > **`GATEWAY_API_KEY` and `ENVIRONMENT=production`**.
 - **250 tests passing** (`pytest`).
 
@@ -61,9 +61,8 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 > **v1.6.1 (2026-09-23, code only — not deployed).** Auth now fails closed **by default**: a key-less
 > gateway serves delegated endpoints only when `ENVIRONMENT`/`APP_ENV` is **explicitly** one of
 > `development`, `dev`, `local`, `test`. Unset or unknown values are treated like production
-> (`503 auth_not_configured`; health stays public). The ECS service `qbridge-gateway-service` is at
-> **desiredCount 0** (stopped) and still points at task def `qbridge-gateway:6` (image v1.6.0, which
-> would run *open* because that task def sets no `ENVIRONMENT`). Do not scale it up before deploying
+> (`503 auth_not_configured`; health stays public). The last task def, `qbridge-gateway:6` (image v1.6.0),
+> would run *open* because it sets no `ENVIRONMENT`. Do not create a service from it; deploy
 > ≥ v1.6.1 with `GATEWAY_API_KEY` set.
 - **242 tests passing** (`pytest`).
 
@@ -84,7 +83,7 @@ The Gateway Agent bridges researcher-owned quantum devices with the SwiftQuantum
 - **`/gateway/qec/bb-decoder`** is an honest, deterministic **analytic** qLDPC threshold estimate for the 4 BB families — `method = analytic_threshold_estimate`, with a `notes` field stating it is **NOT** a full BP-OSD Monte-Carlo.
 - **numpy>=1.24** added as a hard dependency. **221 tests passing.**
 - Deployed as ECS task def `qbridge-gateway:4` (ARM64) on `qbridge-api.swiftquantum.tech`.
-- **AWS ECS Fargate service (region ap-northeast-2) behind shared `sq-unified-alb` — currently stopped (desiredCount 0, 2026-09-23).**
+- **AWS ECS Fargate service (region ap-northeast-2) behind shared `sq-unified-alb` at the time; no service exists now (2026-12-22).**
 - **`/health` alias** present (second decorator on `health_check`) so `qbridge-api` passes the 9/9 sq-unified-alb health matrix.
 - **Q-Logos backend proxy** (`ANY /gateway/qlogos/{path:path}`) pass-through. v1.6.2: `Authorization` = gateway key (never forwarded); user JWT in `X-Upstream-Authorization` → upstream `Authorization`.
 - **GatewayAuthRateLimitMiddleware**: Bearer token auth + sliding-window rate limiter (60 req/min default; client keyed by the last `X-Forwarded-For` hop behind a private-address proxy since v1.6.4)
@@ -194,7 +193,7 @@ The Gateway Agent exposes 13 REST API endpoints under the `/gateway/` prefix:
 | `/gateway/qec/simulate` | POST | Monte-Carlo + real decoders (PyMatching MWPM / Union-Find / d=3 lookup) on repetition and surface codes — shared engine with bridge-service (v1.6.5) |
 | `/gateway/qec/decode-syndrome` | POST | Decodes one syndrome grid with a real decoder ((d+1)×(d+1) surface layout) (v1.6.5) |
 | `/gateway/qec/bb-decoder` | POST | Honest analytic BB qLDPC threshold estimate (4 families: bb_72_12_6, bb_90_8_10, bb_144_12_12, bb_288_12_18; not a full BP-OSD sim) |
-| `/gateway/qlogos/{path:path}` | ANY | Q-Logos backend pass-through proxy (GET/POST/PUT/PATCH/DELETE) |
+| `/gateway/qlogos/{path:path}` | ANY | Q-Logos backend pass-through proxy (GET/POST/PUT/PATCH/DELETE); a `.` or `..` path segment is 400 |
 
 ### POST /gateway/execute
 
@@ -344,12 +343,12 @@ qbridge-gateway register --url API_URL [--token TOKEN] [--config PATH]
 
 ## Production Deployment (AWS ECS Fargate)
 
-The gateway has an **AWS ECS Fargate** service, currently **stopped (desiredCount 0)**; its task def `qbridge-gateway:6` carries the v1.6.0 build deployed 2026-07-12. v1.6.1–1.6.4 (2026-09-23 → 2026-11-24) are committed but not deployed; v1.6.5 (2026-12-07) is in the working tree, not committed or deployed. Deploy path: local `docker buildx` (linux/arm64) → ECR → new task def revision → `aws ecs update-service` (see `OPS.md`); GitHub Actions is not the deploy path (CI only, and Actions is currently billing-blocked).
+The gateway is not currently deployed (`aws ecs describe-services` answers MISSING for `qbridge-gateway-service`, checked 2026-12-22). The task def family `qbridge-gateway:1–6` remains; `:6` carries the v1.6.0 build that ran from 2026-07-12. v1.6.1–1.6.5 were never deployed. Deploy path: local `docker buildx` (linux/arm64) → ECR → new task def revision → `aws ecs create-service`, then `update-service` for later revisions (see `OPS.md`); GitHub Actions is not the deploy path (CI only, and Actions is currently billing-blocked).
 
 - **Region / account**: ap-northeast-2 / 470485006174
 - **Cluster**: `swiftquantum-production-cluster`
 - **ECR repo**: `swiftquantum/qbridge-gateway` (ARM64, 256 CPU / 512 MB, 1 task)
-- **ECS service**: `qbridge-gateway-service` · task def `qbridge-gateway:6` (v1.6.0; `:4` was the v1.4.0 real-compute build)
+- **ECS service**: `qbridge-gateway-service` (does not exist now) · last task def `qbridge-gateway:6` (v1.6.0; `:4` was the v1.4.0 real-compute build)
 - **ALB**: `sq-unified-alb` → target group `uni-qbridge-gw-tg` (port 8090), healthcheck `/gateway/health`, listener rule priority 21 for host `qbridge-api.swiftquantum.tech` (the `qbridge.swiftquantum.tech` host serves the web app via `uni-bridge-web-tg`)
 - **Logs**: CloudWatch log group `/ecs/qbridge-gateway` (30-day retention)
 - **Env**: `QLOGOS_BACKEND_URL=https://qlogos-api.swiftquantum.tech`

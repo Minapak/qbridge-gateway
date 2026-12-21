@@ -1,6 +1,6 @@
 # Gateway Agent Features
 
-**Version:** 1.6.5 (real QEC decoder engine shared with bridge-service, code only; real numpy compute; auth fail-closed by default; Q-Logos proxy credential separation; claim registry + CI version contract; httpx runtime dependency; ALB-aware rate limit — code only, ECS service desired=0) | **Last Updated:** 2026-11-24
+**Version:** 1.6.5 (real QEC decoder engine shared with bridge-service, code only; real numpy compute; auth fail-closed by default; Q-Logos proxy credential separation; claim registry + CI version contract; httpx runtime dependency; ALB-aware rate limit — code only, no ECS service deployed) | **Last Updated:** 2026-11-24
 
 ## Core Features
 
@@ -87,7 +87,7 @@ interface; the gateway itself speaks REST.
 - Public paths (no auth): `/gateway/health`, `/health`, `/docs`, `/openapi.json`
 
 ### Production Deployment (v1.6.0)
-- AWS ECS Fargate service exists (ap-northeast-2) but is **stopped (desiredCount 0)** as of 2026-09-23; its task def `:6` carries the v1.6.0 build deployed 2026-07-12. v1.6.1–1.6.4 are code only
+- Not currently deployed (`aws ecs describe-services` answers MISSING for `qbridge-gateway-service`, checked 2026-12-22). Task def `:6` carries the v1.6.0 build that ran from 2026-07-12; v1.6.1–1.6.5 are code only
 - Cluster `swiftquantum-production-cluster`, service `qbridge-gateway-service`, task def `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB)
 - Behind `sq-unified-alb` (target group `uni-qbridge-gw-tg`, port 8090) for host `qbridge-api.swiftquantum.tech`
 - `/health` alias present for the 9/9 sq-unified-alb health matrix

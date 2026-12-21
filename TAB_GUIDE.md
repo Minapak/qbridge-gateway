@@ -6,11 +6,11 @@
 
 ## Service Information
 
-- **Service**: Q-Bridge Gateway Agent v1.6.5 (real QEC decoder engine shared with bridge-service 10.4.2; real numpy compute; auth fail-closed by default — code only; ECS service stopped at desiredCount 0, task def `qbridge-gateway:6` = v1.6.0)
+- **Service**: Q-Bridge Gateway Agent v1.6.5 (real QEC decoder engine shared with bridge-service 10.4.2; real numpy compute; auth fail-closed by default — code only; no ECS service deployed (2026-12-22), last task def `qbridge-gateway:6` = v1.6.0)
 - **Framework**: FastAPI
 - **Port**: 8090 (default)
 - **Protocol**: SwiftQuantum Gateway Protocol v1.0
-- **Base URL**: `http://localhost:8090` (production: `https://qbridge-api.swiftquantum.tech`, AWS ECS Fargate)
+- **Base URL**: `http://localhost:8090` (`https://qbridge-api.swiftquantum.tech` has no gateway behind it now, 2026-12-22)
 - **CLI**: `qbridge-gateway start --config=config.json`
 - **License**: MIT
 

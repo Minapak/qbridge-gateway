@@ -1,6 +1,6 @@
-## 2026-12-07 — v1.6.5 — ⏳ **PENDING — 코드 전용, 배포·재가동 안 됨** (서비스 desired=0 유지)
+## 2026-12-07 — v1.6.5 — ⏳ **PENDING — 코드 전용, 배포 안 됨** (ECS 서비스 없음)
 
-- **상태**: 작업 트리(커밋 전). 서비스 `qbridge-gateway-service` 는 desiredCount 0, TD `qbridge-gateway:6`(v1.6.0) 그대로. 이 항목은 배포를 뜻하지 않는다.
+- **상태**: `main` 에 커밋됨, 미배포. `qbridge-gateway-service` 는 존재하지 않는다(`describe-services` MISSING, 2026-12-22 확인). 마지막 TD 는 `qbridge-gateway:6`(v1.6.0). 이 항목은 배포를 뜻하지 않는다.
 - **기대값(재가동할 경우)**: `/gateway/health`·`/health` → `"version": "1.6.5"`.
 - **변경**: QEC 엔드포인트가 bridge-service 10.4.2 와 같은 실제 디코더 엔진 사용(휴리스틱 삭제), 이미지에 stim/pymatching 휠 단계 + sq-qplane Rust 단계.
 - **재가동 전제(변경 없음)**: 사용자 결정 필요(2026-12-07 메모 §0.2). TD 에 `GATEWAY_API_KEY` 시크릿 + `ENVIRONMENT=production`. TD 는 0.25 vCPU / 512 MB — QEC 최악 요청 시간은 미측정(0.5 vCPU 에서 3.8 s).
@@ -153,7 +153,7 @@ session; 0, 1, 6, 7, 9 require user PyPI credentials).
 
 | 항목 | 값 |
 |------|-----|
-| 플랫폼 | AWS ECS Fargate (`swiftquantum-production-cluster`, ap-northeast-2) — 서비스 존재하나 **desiredCount 0(정지, 2026-09-23 확인)**, TD `qbridge-gateway:6` = v1.6.0(2026-07-12), 코드 v1.6.1–1.6.4 미배포; v1.4.0 real-compute 빌드는 `qbridge-gateway:4`(2026-06-11). 로컬/Docker 독립 실행도 가능 |
+| 플랫폼 | AWS ECS Fargate (`swiftquantum-production-cluster`, ap-northeast-2) — **서비스 없음(`describe-services` MISSING, 2026-12-22 확인)**, 마지막 TD `qbridge-gateway:6` = v1.6.0(2026-07-12), 코드 v1.6.1–1.6.5 미배포; v1.4.0 real-compute 빌드는 `qbridge-gateway:4`(2026-06-11). 로컬/Docker 독립 실행도 가능 |
 | 기본 포트 | 8090 |
 | 프로토콜 | FastAPI REST (`/gateway/*`) + Q-Logos 백엔드 프록시. compute 경로는 real numpy(statevector + QEC Monte-Carlo) |
 | 이미지 | ECR `swiftquantum/qbridge-gateway` (ARM64, 256 CPU / 512 MB, 1 task), task def `qbridge-gateway:6` |

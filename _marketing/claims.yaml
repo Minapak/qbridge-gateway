@@ -49,7 +49,7 @@ claims:
     claim: "/gateway/qec/simulate and /gateway/qec/decode-syndrome run real decoders (PyMatching MWPM, Union-Find with growth/merge/peeling, d=3 lookup table) on rotated surface (d=3/5/7) and repetition codes under code-capacity, phenomenological and Stim circuit-level noise (model=monte-carlo-decoder, is_measurement=false). The engine is a byte-identical copy of Q-Bridge_Backend app/qec_engine pinned by MANIFEST.sha256. Unsupported combinations (color code, lookup at d>3, old noise labels) answer 422."
     certainty: high
     assurance: validated
-    note: "Code and tests only; the service stays at desired=0 until the owner restarts it. Full validation suite: Q-Bridge_Backend tests/test_qec_engine_validation.py."
+    note: "Code and tests only; no ECS service is deployed. Full validation suite: Q-Bridge_Backend tests/test_qec_engine_validation.py."
     evidence:
       - {kind: code, ref: "gateway_agent/server.py::_qec_simulate_payload"}
       - {kind: code, ref: "gateway_agent/qec_engine/decoders.py"}
@@ -61,7 +61,7 @@ claims:
     certainty: high
     assurance: validated
     evidence:
-      - {kind: code, ref: "gateway_agent/server.py:910"}
+      - {kind: code, ref: "gateway_agent/server.py:930"}
       - {kind: test, ref: "tests/test_server.py::test_bb_decoder_metrics"}
       - {kind: test, ref: "tests/test_server.py::test_bb_decoder_all_families"}
   - id: health-version-contract
@@ -73,10 +73,10 @@ claims:
       - {kind: test, ref: "tests/test_server.py::test_health_check_fields"}
       - {kind: test, ref: "tests/test_version_contract.py"}
   - id: production-service-dormant
-    claim: "The ECS service qbridge-gateway runs at desired=0 (task def :6 = v1.6.0, no GATEWAY_API_KEY, no ENVIRONMENT); v1.6.1–1.6.4 are code only. Nothing in production currently executes on this gateway."
+    claim: "The ECS service qbridge-gateway-service is not deployed (describe-services: MISSING, 2026-12-22; last task def :6 = v1.6.0, no GATEWAY_API_KEY, no ENVIRONMENT); v1.6.1–1.6.5 are code only. Nothing in production currently executes on this gateway."
     certainty: high
     assurance: reviewed
-    note: "Operational fact outside the repo; re-check ECS before changing. Owner decision pending: scale up with GATEWAY_API_KEY + ENVIRONMENT=production, or remove gateway delegation from bridge-service."
+    note: "Operational fact outside the repo; re-check ECS before changing. Owner decision pending: create a service with GATEWAY_API_KEY + ENVIRONMENT=production, or remove gateway delegation from bridge-service."
     evidence:
       - {kind: code, ref: "DEPLOYMENT_LOG.md"}
       - {kind: code, ref: "README.md"}

@@ -1,10 +1,10 @@
 # Gateway Agent Architecture
 
-**Version:** 1.6.5 (real QEC decoder engine shared with bridge-service; real numpy statevector; auth fail-closed by default; httpx runtime dependency; ALB-aware rate limit — code only, ECS service desired=0) | **Last Updated:** 2026-12-07
+**Version:** 1.6.5 (real QEC decoder engine shared with bridge-service; real numpy statevector; auth fail-closed by default; httpx runtime dependency; ALB-aware rate limit — code only, no ECS service deployed) | **Last Updated:** 2026-12-07
 
 ## Overview
 
-The Gateway Agent is a FastAPI REST device gateway that bridges the SwiftQuantum ecosystem with quantum hardware backends (or simulators). It provides provider discovery, backend management, real circuit execution, QEC delegation, and a Q-Logos backend pass-through proxy. Its AWS ECS Fargate service behind the shared `sq-unified-alb` exists but is stopped (desiredCount 0); the last deployed build is v1.6.0. It has no database and no user accounts: callers authenticate with one shared API key.
+The Gateway Agent is a FastAPI REST device gateway that bridges the SwiftQuantum ecosystem with quantum hardware backends (or simulators). It provides provider discovery, backend management, real circuit execution, QEC delegation, and a Q-Logos backend pass-through proxy. It is not currently deployed (`aws ecs describe-services` answers MISSING for `qbridge-gateway-service`, checked 2026-12-22); the last deployed build is v1.6.0, behind the shared `sq-unified-alb`. It has no database and no user accounts: callers authenticate with one shared API key.
 
 As of **v1.4.0 (2026-06-11)** the compute paths are no longer mocked. The `LocalSimulator` is a real dense numpy statevector engine; since **v1.6.5** QEC runs the real decoder engine shared with bridge-service (before: a seeded repetition-code heuristic), and the BB qLDPC endpoint is an honest deterministic analytic threshold estimate (clearly labelled, not a full BP-OSD simulation).
 
@@ -98,7 +98,7 @@ Gateway Agent serves as the **real computation engine** for the Q-Bridge backend
 | `/gateway/qec/simulate` | POST | Monte-Carlo + real decoders (shared engine, v1.6.5) |
 | `/gateway/qec/decode-syndrome` | POST | Real decoder on one syndrome grid (v1.6.5) |
 | `/gateway/qec/bb-decoder` | POST | Honest analytic BB qLDPC threshold estimate |
-| `/gateway/qlogos/{path:path}` | ANY | Q-Logos backend pass-through proxy (needs `httpx`, a runtime dependency since v1.6.4) |
+| `/gateway/qlogos/{path:path}` | ANY | Q-Logos backend pass-through proxy (needs `httpx`, a runtime dependency since v1.6.4); a `.` or `..` path segment is 400 |
 | `/gateway/message` | POST | Generic gateway protocol message |
 
 > Note: there is no `/gateway/submit` endpoint — job submission is done via `/gateway/execute`.
@@ -143,7 +143,7 @@ Request → GatewayAuthRateLimitMiddleware
 
 ## Production Deployment (AWS ECS Fargate)
 
-Production runs on AWS ECS Fargate, region ap-northeast-2, account 470485006174. The last deployed release is v1.6.0, task def `qbridge-gateway:6` on 2026-07-12 (the v1.4.0 real-compute build shipped earlier as `qbridge-gateway:4` on 2026-06-11). The service has been at **desiredCount 0** since at least 2026-09-23; v1.6.1–1.6.4 are code only. Before scaling up, deploy ≥ v1.6.1 with `GATEWAY_API_KEY` and `ENVIRONMENT=production` set.
+Nothing runs in production now: `aws ecs describe-services` answers MISSING for `qbridge-gateway-service` (checked 2026-12-22). When deployed it ran on AWS ECS Fargate, region ap-northeast-2, account 470485006174, as drawn below. The last deployed release is v1.6.0, task def `qbridge-gateway:6` on 2026-07-12 (the v1.4.0 real-compute build shipped earlier as `qbridge-gateway:4` on 2026-06-11). v1.6.1–1.6.5 are code only. A new service needs ≥ v1.6.1 with `GATEWAY_API_KEY` and `ENVIRONMENT=production` set.
 
 ```
 qbridge-api.swiftquantum.tech ──▶ sq-unified-alb (listener rule priority 21)
@@ -151,7 +151,7 @@ qbridge-api.swiftquantum.tech ──▶ sq-unified-alb (listener rule priority 2
                                        ▼  uni-qbridge-gw-tg (port 8090, hc /gateway/health)
                                   ECS service qbridge-gateway-service
                                   (cluster swiftquantum-production-cluster)
-                                  task def qbridge-gateway:6 · ARM64 256 CPU / 512 MB · service MISSING (2026-12-08 check)
+                                  task def qbridge-gateway:6 · ARM64 256 CPU / 512 MB · service MISSING (2026-12-22)
                                        │  image: ECR swiftquantum/qbridge-gateway
                                        ▼
                                   CloudWatch /ecs/qbridge-gateway (30d)

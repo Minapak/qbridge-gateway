@@ -1,3 +1,20 @@
+## 2026-12-22 — v1.6.5 unchanged (code only, not deployed): union-find 1.3x-4.9x faster, wrong answers refused, 17 invariants
+
+- **Not deployed**: `aws ecs describe-services` answers MISSING for `qbridge-gateway-service`. The docs say so; starting the
+  gateway means creating the service.
+- **QEC union-find** (`qec_engine/decoders.py`, `graph.py`, same bytes as Q-Bridge_Backend): array core instead of a dictionary core,
+  same output on every syndrome of 10 small graphs and on 3,000 random graphs. Measured on an arm64 Mac, Python 3.12, best of 15:
+  `decode_batch` 1.86x-2.10x (2.24x-4.92x with the Rust core), graph build 1.29x-1.35x.
+- **Auth**: a bearer token with a non-ASCII character answers 403 instead of 500. `"api_key": "${VAR}"` with `VAR` unset counts as no
+  key; the placeholder text was accepted as the key before.
+- **Q-Logos proxy**: a path with a `.` or `..` segment is 400 (it reached routes outside `/v1/`), other characters are quoted, and
+  repeated query parameters are all forwarded.
+- **Messages**: error and health replies carry the request's `correlation_id`.
+- **Local simulator**: gates without `num_qubits` and more shots than `max_shots` (1,000,000) fail with a reason; before, the first
+  returned all zeros as a success. It keeps the last 1,000 results.
+- **Tests**: `INVARIANTS.md`, `tests/test_invariants.py`, `tests/test_property_fix_commits.py`, `tests/test_qec_uf_core_equivalence.py`
+  (needs `hypothesis`, in the `dev` extra). 408 passing (278 before).
+
 ## v1.6.5 — 2026-12-07 — QEC endpoints run the real decoder engine (same code as bridge-service 10.4.2); sq-qplane Rust UF built into the image (code only; ECS service still desired=0)
 
 - **QEC heuristics removed** (`gateway_agent/server.py`): `_qec_seed`, `_qec_monte_carlo` (hash seed + formula-shaped Monte-Carlo on a 1-D

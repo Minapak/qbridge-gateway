@@ -11,7 +11,7 @@ ecosystem node #2). See `MONITORING.md` for signals and
 | Region / Account | `ap-northeast-2` / `470485006174` |
 | Cluster | `swiftquantum-production-cluster` |
 | Service | `qbridge-gateway-service` |
-| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1–1.6.4 not deployed; v1.6.5 (2026-12-07, real QEC decoders) in the working tree, not committed or deployed |
+| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — **no service** (`describe-services`: MISSING, 2026-12-22); code v1.6.1–1.6.5 not deployed |
 | ECR repo | `swiftquantum/qbridge-gateway` |
 | Host | `qbridge-api.swiftquantum.tech` |
 | ALB / TG | `sq-unified-alb` (shared SPOF) / `uni-qbridge-gw-tg` :8090 |
@@ -37,7 +37,7 @@ for the Q-Bridge backend's BB/QEC work (bridge-service reaches it via
 
 ## Versioning note (read before reasoning about "current version")
 
-Current code version is **1.6.5** (2026-12-07, working tree, not deployed; the stopped service's task def `:6` runs 1.6.0) and is consistent across `pyproject.toml`,
+Current code version is **1.6.5** (not deployed; the last task def `:6` carries 1.6.0) and is consistent across `pyproject.toml`,
 `gateway_agent/__init__.py`, the FastAPI app `version=`, and the REST
 `/gateway/health` payload (`"version": "1.6.5"`). A few stale strings remain:
 - The CLI start banner (`gateway_agent/cli.py`) still prints
@@ -50,7 +50,7 @@ Current code version is **1.6.5** (2026-12-07, working tree, not deployed; the s
   `/gateway/health` endpoint (which returns the package version, `1.6.5` in code).
 
 `CHANGELOG.md` / `DEPLOYMENT_LOG.md` record the **v1.6.0 deploy (2026-07-12,
-ECS `qbridge-gateway:6`, commit `86892c8`)** as the latest release running in
+ECS `qbridge-gateway:6`, commit `86892c8`)** as the last release that ran in
 prod (v1.4.0 real-compute was the earlier `qbridge-gateway:4`, 2026-06-11).
 Trust the REST `/gateway/health` payload, CHANGELOG/DEPLOYMENT_LOG, and the
 deployed task-def revision (`qbridge-gateway:6`) — not the CLI banner, the
@@ -75,6 +75,8 @@ docker buildx build --platform linux/arm64 \
 
 ## Deploy
 
+There is no `qbridge-gateway-service` now (MISSING, 2026-12-22): the first deploy
+has to create it with `aws ecs create-service`, and `update-service` fails until then.
 Register a new task def revision pointing at the new image tag, then
 update the service. (Console/ARN specifics are environment-dependent.)
 
@@ -124,7 +126,7 @@ execute/QEC output.
   > Live status (per `DEPLOYMENT_LOG.md`): task def `:6` sets neither
   > `ENVIRONMENT` nor `GATEWAY_API_KEY`, so the code judges it `development`
   > and the fail-closed path is **dormant** (currently dev-open) — for the
-  > v1.6.0 image. The service is at desiredCount 0 (2026-09-23); v1.6.1+ fixes
+  > v1.6.0 image. No service runs it (2026-12-22); v1.6.1+ fixes
   > the unset-environment case in code but is not deployed (code is 1.6.5). Activating it
   > requires setting both on the `qbridge-gateway` task def (and the same
   > `GATEWAY_API_KEY` on `swiftquantum-bridge-service`, which sends it as Bearer).
@@ -156,7 +158,7 @@ execute/QEC output.
 
 ## Scaling
 
-Currently fixed at 1 task. To scale (CPU/memory-bound execute or QEC):
+No service exists now (2026-12-22); it was run with 1 task. To scale (CPU/memory-bound execute or QEC):
 
 ```bash
 aws ecs update-service --cluster swiftquantum-production-cluster \

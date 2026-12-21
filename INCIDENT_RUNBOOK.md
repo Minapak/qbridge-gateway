@@ -10,7 +10,7 @@ production. Pair with `MONITORING.md` (signals) and `OPS.md` (routine ops).
 | Region / Account | `ap-northeast-2` / `470485006174` |
 | Cluster | `swiftquantum-production-cluster` |
 | Service | `qbridge-gateway-service` |
-| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — service **desiredCount 0** (stopped, 2026-09-23); code v1.6.1–1.6.4 not deployed; v1.6.5 (2026-12-07, real QEC decoders) in the working tree, not committed or deployed |
+| Task def | `qbridge-gateway:6` (ARM64, 256 CPU / 512 MB; v1.6.0 real numpy compute) — **no service** (`describe-services`: MISSING, 2026-12-22); code v1.6.1–1.6.5 not deployed |
 | Host | `qbridge-api.swiftquantum.tech` (ALB `sq-unified-alb`, rule prio 21) |
 | Target group | `uni-qbridge-gw-tg` (port 8090, HC `/gateway/health`) |
 | Log group | `/ecs/qbridge-gateway` |
@@ -136,8 +136,8 @@ is explicitly `development`/`dev`/`local`/`test`; unset or unknown values fail c
 
 ⚠️ Per `DEPLOYMENT_LOG.md` the task def `:6` (v1.6.0) sets **neither**
 `ENVIRONMENT` nor `GATEWAY_API_KEY`, so with that image the fail-closed path is **dormant**
-(dev-open). The service is stopped (desiredCount 0, checked 2026-09-23). Before scaling it up,
-deploy a ≥ v1.6.1 image. To actually enforce auth:
+(dev-open). No ECS service exists (2026-12-22), so the `aws ecs` commands in this runbook apply
+only after one is created. Create it from a ≥ v1.6.1 image. To actually enforce auth:
 
 - Set **both** `ENVIRONMENT=production` and a `GATEWAY_API_KEY` secret on the
   `qbridge-gateway` task def (and the same `GATEWAY_API_KEY` on
