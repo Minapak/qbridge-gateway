@@ -29,6 +29,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, ClassVar
+from urllib.parse import quote
 
 try:
     import yaml
@@ -201,7 +202,8 @@ def _verify_gateway_token(token: str) -> bool:
     if not _GATEWAY_API_KEY:
         # Only an explicit dev/local/test environment may run key-less.
         return _is_dev_environment()
-    return hmac.compare_digest(token, _GATEWAY_API_KEY)
+    # Bytes: compare_digest raises on a str with non-ASCII characters.
+    return hmac.compare_digest(token.encode(), _GATEWAY_API_KEY.encode())
 
 
 # ─── Q-Logos proxy header separation (v1.6.2) ───
@@ -211,6 +213,18 @@ def _verify_gateway_token(token: str) -> bool:
 UPSTREAM_AUTH_HEADER = "x-upstream-authorization"
 # Non-credential headers relayed to Q-Logos verbatim.
 _QLOGOS_RELAY_HEADERS = ("content-type", "accept-language")
+
+
+def _qlogos_target(base: str, path: str) -> str:
+    """URL for ``path`` below ``{base}/v1/``.
+
+    ``path`` arrives percent-decoded, so it is quoted again (a ``?`` or ``#``
+    in it is part of the path), and dot segments, which the HTTP client would
+    resolve to a route outside ``/v1/``, are refused.
+    """
+    if any(segment in (".", "..") for segment in path.split("/")):
+        raise HTTPException(status_code=400, detail="invalid path")
+    return f"{base.rstrip('/')}/v1/{quote(path.lstrip('/'), safe='/:@')}"
 
 
 def _qlogos_upstream_headers(headers) -> dict[str, str]:
@@ -562,6 +576,10 @@ class GatewayServer:
         global _GATEWAY_API_KEY
         if not _GATEWAY_API_KEY:
             _GATEWAY_API_KEY = self.config.get("server", {}).get("api_key", "")
+            if _GATEWAY_API_KEY.startswith("${"):
+                # The variable is not set. The placeholder text is public, so
+                # it must not become the key.
+                _GATEWAY_API_KEY = ""
         if _GATEWAY_API_KEY:
             logger.info("Gateway authentication enabled (API key configured)")
         elif _is_production():
@@ -991,8 +1009,12 @@ class GatewayServer:
 
             forwarded_headers = _qlogos_upstream_headers(request.headers)
 
-            target = f"{_QLOGOS_BASE.rstrip('/')}/v1/{path.lstrip('/')}"
-            params = dict(request.query_params)
+            target = _qlogos_target(_QLOGOS_BASE, path)
+            query = request.query_params
+            params = {
+                k: v[0] if len(v) == 1 else v
+                for k, v in ((k, query.getlist(k)) for k in query)
+            }
             body = await request.body()
 
             try:
@@ -1033,6 +1055,7 @@ class GatewayServer:
                         self.server_name,
                         {"uptime": time.time() - self.start_time},
                     )
+                    response.correlation_id = msg.correlation_id
                     return response.to_dict()
 
                 elif msg.type == MessageType.LIST_BACKENDS:
@@ -1112,6 +1135,7 @@ class GatewayServer:
                 return GatewayMessage.create_error(
                     str(e),
                     source=self.server_name,
+                    correlation_id=request.correlation_id,
                 ).to_dict()
 
         return app

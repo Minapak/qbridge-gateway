@@ -293,6 +293,17 @@ class LocalSimulator(DeviceInterface):
         self.name = name
         self.num_qubits = num_qubits
         self._jobs: dict[str, ExecutionResult] = {}
+        self._jobs_completed = 0
+
+    # Results kept for get_job; the oldest is dropped first.
+    MAX_STORED_JOBS = 1000
+
+    def _store(self, result: ExecutionResult) -> ExecutionResult:
+        self._jobs[result.job_id] = result
+        self._jobs_completed += 1
+        while len(self._jobs) > self.MAX_STORED_JOBS:
+            del self._jobs[next(iter(self._jobs))]
+        return result
 
     def get_device_info(self) -> DeviceInfo:
         return DeviceInfo(
@@ -338,6 +349,9 @@ class LocalSimulator(DeviceInterface):
         try:
             # Validate circuit
             errors = self.validate_circuit(circuit)
+            max_shots = self.get_device_info().max_shots
+            if shots > max_shots:
+                errors.append(f"{shots} shots requested, device allows {max_shots}")
             if errors:
                 elapsed = (time.time() - start_time) * 1000
                 result = ExecutionResult(
@@ -348,8 +362,7 @@ class LocalSimulator(DeviceInterface):
                     success=False,
                     error="; ".join(errors),
                 )
-                self._jobs[job_id] = result
-                return result
+                return self._store(result)
 
             # Simulate
             counts = self._simulate(circuit, shots)
@@ -371,8 +384,7 @@ class LocalSimulator(DeviceInterface):
                     "evidence_hash": evidence,
                 },
             )
-            self._jobs[job_id] = result
-            return result
+            return self._store(result)
 
         # Broad on purpose: any execution error becomes a failed ExecutionResult.
         except Exception as e:  # noqa: BLE001
@@ -385,8 +397,7 @@ class LocalSimulator(DeviceInterface):
                 success=False,
                 error=str(e),
             )
-            self._jobs[job_id] = result
-            return result
+            return self._store(result)
 
     def get_status(self) -> dict[str, Any]:
         return {
@@ -394,7 +405,7 @@ class LocalSimulator(DeviceInterface):
             "device": self.name,
             "type": "simulator",
             "num_qubits": self.num_qubits,
-            "jobs_completed": len(self._jobs),
+            "jobs_completed": self._jobs_completed,
         }
 
     def get_job(self, job_id: str) -> ExecutionResult | None:
@@ -410,6 +421,8 @@ class LocalSimulator(DeviceInterface):
         """
         num_qubits = int(circuit.get("num_qubits", 0))
         if num_qubits <= 0:
+            if circuit.get("gates"):
+                raise ValueError("Circuit has gates but no 'num_qubits'.")
             # Trivial 0-qubit circuit: single amplitude.
             return np.array([1.0 + 0j], dtype=complex)
         if num_qubits > MAX_STATEVECTOR_QUBITS:
